@@ -21,6 +21,7 @@ func createMenus() []*menu.Menu {
 			{ID: ACTION_SUSPEND, Title: "Suspend", Callback: handleDinkyAction},
 			{Title: "", Callback: nil}, // Separator
 			{ID: ACTION_SETTINGS, Title: "Settings", Callback: handleDinkyAction},
+			{ID: ACTION_OPEN_SETTINGS_FILE, Title: "Settings File…", Callback: handleDinkyAction},
 			{Title: "", Callback: nil}, // Separator
 			{ID: ACTION_QUIT, Title: "Quit", Callback: handleDinkyAction},
 		}},

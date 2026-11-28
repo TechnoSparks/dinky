@@ -6,6 +6,8 @@ import (
 	"dinky/internal/tui/smidgeninputfield"
 	"dinky/internal/tui/table2"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -24,8 +26,10 @@ type SettingsDialog struct {
 	tabHeader            *tview.TextView
 	closeFunc            func()
 	okFunc               func(settings settingstype.Settings)
-	OkButton             *tview.Button
-	CancelButton         *tview.Button
+	OkButton               *tview.Button
+	CancelButton           *tview.Button
+	OpenSettingsFileButton *tview.Button
+	OpenSettingsFileFunc   func()
 
 	ShowLineNumbersCheckbox        *tview.Checkbox
 	ShowWhitespaceCheckbox         *tview.Checkbox
@@ -99,6 +103,11 @@ func main() {
 	colorSchemeTableFlex.AddItem(colorSchemePreviewEditor, 0, 1, false)
 
 	themePage.AddItem(colorSchemeTableFlex, 0, 1, false)
+
+	colorSchemeHint := tview.NewTextView()
+	colorSchemeHint.SetWrap(true)
+	colorSchemeHint.SetText("Add your own: put .micro colour scheme files in " + userColorschemesDirPath() + " (they appear here next time you open Settings).")
+	themePage.AddItem(colorSchemeHint, 3, 0, false)
 
 	editorPage := tview.NewFlex()
 	editorPage.SetDirection(tview.FlexRow)
@@ -309,6 +318,9 @@ func main() {
 	buttonFlex.SetDirection(tview.FlexColumn)
 
 	buttonFlex.AddItem(nil, 0, 1, false)
+	settingsFileButton := tview.NewButton("Settings File…")
+	buttonFlex.AddItem(settingsFileButton, 16, 0, false)
+	buttonFlex.AddItem(nil, 1, 0, false)
 	okButton := tview.NewButton("OK")
 	buttonFlex.AddItem(okButton, 10, 0, false)
 	buttonFlex.AddItem(nil, 1, 0, false)
@@ -332,8 +344,9 @@ func main() {
 		Flex:                           topLayout,
 		verticalContentsFlex:           verticalContentsFlex,
 		tabHeader:                      tabHeader,
-		OkButton:                       okButton,
-		CancelButton:                   cancelButton,
+		OkButton:               okButton,
+		CancelButton:           cancelButton,
+		OpenSettingsFileButton: settingsFileButton,
 		ShowLineNumbersCheckbox:        showLineNumbersCheckbox,
 		ShowWhitespaceCheckbox:         showWhitespaceCheckbox,
 		ShowMatchBracketCheckbox:       showMatchBracketCheckbox,
@@ -353,6 +366,12 @@ func main() {
 	}
 	okButton.SetSelectedFunc(sd.doOK)
 	cancelButton.SetSelectedFunc(sd.doCancel)
+	settingsFileButton.SetSelectedFunc(func() {
+		sd.doCancel()
+		if sd.OpenSettingsFileFunc != nil {
+			sd.OpenSettingsFileFunc()
+		}
+	})
 
 	// Set up vertical scrollbar
 	colorSchemeVerticalScrollbar.Track.SetBeforeDrawFunc(func(_ tcell.Screen) {
@@ -528,6 +547,16 @@ func (sd *SettingsDialog) MouseHandler() func(action tview.MouseAction, event *t
 		sd.verticalContentsFlex.MouseHandler()(action, event, setFocus)
 		return true, nil
 	})
+}
+
+// userColorschemesDirPath returns the directory where user colour schemes are
+// loaded from, matching application.userColorschemesDirPath.
+func userColorschemesDirPath() string {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(configDir, "dinky", "colorschemes")
 }
 
 func numericInputFilter(event *tcell.EventKey) bool {

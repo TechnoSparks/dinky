@@ -183,6 +183,11 @@ func StyleSettingsDialog(sd *settingsdialog.SettingsDialog) {
 	sd.SetBackgroundColor(stylecolor.LightGray)
 	StyleButton(sd.OkButton)
 	StyleButton(sd.CancelButton)
+	// The "Settings File…" button is secondary, so it uses a grey
+	// background instead of the dialog's white action buttons.
+	sd.OpenSettingsFileButton.SetStyle(tcell.StyleDefault.Background(stylecolor.DarkGray).Foreground(stylecolor.White))
+	sd.OpenSettingsFileButton.SetActivatedStyle(tcell.StyleDefault.Background(stylecolor.Blue).Foreground(stylecolor.White))
+	sd.OpenSettingsFileButton.SetDisabledStyle(tcell.StyleDefault.Background(stylecolor.DarkGray).Foreground(stylecolor.LightGray))
 	StyleCheckbox(sd.ShowLineNumbersCheckbox)
 	StyleCheckbox(sd.ShowWhitespaceCheckbox)
 	StyleCheckbox(sd.ShowMatchBracketCheckbox)

@@ -64,6 +64,7 @@ const (
 	ACTION_TOGGLE_TRAILING_WHITESPACE = "ToggleTrailingWhitespace"
 	ACTION_FIND_AND_REPLACE           = "FindAndReplace"
 	ACTION_SETTINGS                   = "Settings"
+	ACTION_OPEN_SETTINGS_FILE         = "OpenSettingsFile"
 	ACTION_SUSPEND                    = "Suspend"
 	ACTION_TO_UPPERCASE               = "ToUppercase"
 	ACTION_TO_LOWERCASE               = "ToLowercase"
@@ -115,6 +116,7 @@ func init() {
 		ACTION_TOGGLE_TRAILING_WHITESPACE: handleToggleTrailingWhitespace,
 		ACTION_FIND_AND_REPLACE:           handleFindAndReplace,
 		ACTION_SETTINGS:                   handleSettings,
+		ACTION_OPEN_SETTINGS_FILE:         handleOpenSettingsFile,
 		ACTION_SUSPEND:                    handleSuspend,
 		ACTION_TO_UPPERCASE:               handleToUppercase,
 		ACTION_TO_LOWERCASE:               handleToLowercase,
@@ -819,6 +821,7 @@ func handleSettings() tview.Primitive {
 		settingsDialog.SetCloseFunc(func() {
 			modalPages.RemovePage(settingsDialogName)
 		})
+		settingsDialog.OpenSettingsFileFunc = func() { handleOpenSettingsFile() }
 		settingsDialog.SetOkFunc(func(newSettings settingstype.Settings) {
 			settings = newSettings
 			SaveSettings(settings)
@@ -832,6 +835,38 @@ func handleSettings() tview.Primitive {
 	settingsDialog.SetSettings(settings)
 	modalPages.AddPage(settingsDialogName, settingsDialog, true, true)
 	return settingsDialog
+}
+
+func handleOpenSettingsFile() tview.Primitive {
+	path := userSettingsPath()
+	if path == "" {
+		return nil
+	}
+	// Make sure the file exists so it can be edited.
+	if _, err := os.Stat(path); err != nil {
+		if err := SaveSettings(settings); err != nil {
+			statusBar.ShowWarning("Could not create settings file: " + err.Error())
+			return nil
+		}
+	}
+
+	// Reuse an existing tab for the settings file if one is open.
+	for _, fb := range fileBuffers {
+		if fb.filename == path {
+			selectTab(fb.uuid)
+			app.SetFocus(fb.editor)
+			return fb.editor
+		}
+	}
+
+	if msg := loadFile(path); msg != "" {
+		statusBar.ShowWarning(msg)
+		return nil
+	}
+	if currentFileBuffer != nil {
+		app.SetFocus(currentFileBuffer.editor)
+	}
+	return nil
 }
 
 func handleSuspend() tview.Primitive {
