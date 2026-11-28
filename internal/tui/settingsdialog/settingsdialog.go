@@ -106,7 +106,7 @@ func main() {
 
 	colorSchemeHint := tview.NewTextView()
 	colorSchemeHint.SetWrap(true)
-	colorSchemeHint.SetText("Add your own: put .micro colour scheme files in " + userColorschemesDirPath() + " (they appear here next time you open Settings).")
+	colorSchemeHint.SetText("Add user micro colour scheme files in " + userColorschemesDirPath())
 	themePage.AddItem(colorSchemeHint, 3, 0, false)
 
 	editorPage := tview.NewFlex()
