@@ -645,12 +645,23 @@ func Main() {
 	app = tview.NewApplication()
 	tview.DoubleClickInterval = 0 // Disable tview's double-click handling
 
+	mouseConfigured := false
 	app.SetBeforeDrawFunc(func(screen tcell.Screen) bool {
+		if !mouseConfigured {
+			mouseConfigured = true
+			// Enable the mouse ourselves instead of using
+			// app.EnableMouse(true), which asks for tcell's default mode.
+			// That mode also enables all-motion tracking (1003), making the
+			// terminal flood the input queue with escape sequences whenever
+			// the mouse moves. Those leftovers get read and echoed by the
+			// shell after quitting. Button and drag reports cover everything
+			// Dinky uses, including click, wheel and drag handling.
+			screen.EnableMouse(tcell.MouseButtonEvents, tcell.MouseDragEvents)
+		}
 		w, _ := screen.Size()
 		dialog.ScreenWidth = w
 		return false
 	})
-	app.EnableMouse(true)
 	app.EnablePaste(true)
 	app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		// Disable Ctrl-C quitting the app
@@ -825,6 +836,10 @@ func Main() {
 	if err := app.Run(); err != nil {
 		log.Fatalf("Application error: %v", err)
 	}
+
+	// Drop any terminal input (e.g. late mouse reports) left over from the
+	// UI so the shell does not read and echo them at its prompt.
+	flushTerminalInput()
 
 	if pendingInstallerCommand != "" {
 		// Terminal state has already been restored by tview.
