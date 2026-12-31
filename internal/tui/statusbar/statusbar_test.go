@@ -221,6 +221,47 @@ func TestDrawOutput(t *testing.T) {
 			wantContains: []string{"M todo.md", "OVR Ln 12, Col 7", "Tab Size: 8", "CRLF", "F12: Menu"},
 			wantMissing:  []string{"    Ln"},
 		},
+		{
+			name: "file diverged",
+			statusBar: StatusBar{
+				Filename:     "file.md",
+				DiskDiverged: true,
+				Line:         1,
+				Col:          1,
+				TabSize:      4,
+				LineEndings:  "LF",
+			},
+			wantContains: []string{"File Diverged  file.md"},
+			wantMissing:  []string{"M  File Diverged"},
+		},
+		{
+			name: "modified file diverged",
+			statusBar: StatusBar{
+				Filename:     "file.md",
+				IsModified:   true,
+				DiskDiverged: true,
+				Line:         1,
+				Col:          1,
+				TabSize:      4,
+				LineEndings:  "LF",
+			},
+			wantContains: []string{"M  File Diverged  file.md"},
+		},
+		{
+			name: "modified file deleted",
+			statusBar: StatusBar{
+				Filename:     "file.md",
+				IsModified:   true,
+				DiskDeleted:  true,
+				DiskDiverged: true,
+				Line:         1,
+				Col:          1,
+				TabSize:      4,
+				LineEndings:  "LF",
+			},
+			wantContains: []string{"M  File Deleted  file.md"},
+			wantMissing:  []string{"File Diverged"},
+		},
 	}
 
 	for _, tt := range tests {
@@ -245,6 +286,123 @@ func TestDrawOutput(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDrawDiskBadgeUsesLocalizedStyle(t *testing.T) {
+	screen := newTestScreen(t, 100, 1)
+	statusBar := NewStatusBar(tview.NewApplication())
+	statusBar.SetRect(0, 0, 100, 1)
+	statusBar.Filename = "file.md"
+	statusBar.DiskDiverged = true
+	statusBar.Line = 1
+	statusBar.Col = 1
+	statusBar.TabSize = 4
+	statusBar.LineEndings = "LF"
+
+	statusBar.Draw(screen)
+
+	row := screenRow(screen, 0, 100)
+	if !strings.Contains(row, "File Diverged  file.md") {
+		t.Fatalf("row = %q, want File Diverged  file.md", row)
+	}
+	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.WarningStyle, "diverged badge")
+	filenameX := len("File Diverged  ")
+	assertStyleColors(t, styleAt(screen, filenameX, 0), statusBar.Style, "filename after diverged badge")
+	assertStyleColors(t, styleAt(screen, 90, 0), statusBar.Style, "right side")
+
+	// Modified adds a normal-style M before the coloured badge.
+	statusBar.IsModified = true
+	screen = newTestScreen(t, 100, 1)
+	statusBar.Draw(screen)
+	if !strings.Contains(screenRow(screen, 0, 100), "M  File Diverged  file.md") {
+		t.Errorf("row = %q, want M  File Diverged  file.md", screenRow(screen, 0, 100))
+	}
+	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.Style, "modified marker")
+	assertStyleColors(t, styleAt(screen, 3, 0), statusBar.WarningStyle, "modified diverged badge")
+
+	// Deleted uses the existing error style.
+	statusBar.IsModified = false
+	statusBar.DiskDeleted = true
+	screen = newTestScreen(t, 100, 1)
+	statusBar.Draw(screen)
+	if !strings.Contains(screenRow(screen, 0, 100), "File Deleted  file.md") {
+		t.Errorf("row = %q, want File Deleted  file.md", screenRow(screen, 0, 100))
+	}
+	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.ErrorStyle, "deleted badge")
+}
+
+func TestDrawTemporaryMessageOverridesDiskBadge(t *testing.T) {
+	screen := newTestScreen(t, 100, 1)
+	statusBar := NewStatusBar(tview.NewApplication())
+	statusBar.SetRect(0, 0, 100, 1)
+	statusBar.Filename = "file.md"
+	statusBar.DiskDiverged = true
+	statusBar.message = "Find: match"
+
+	statusBar.Draw(screen)
+
+	row := screenRow(screen, 0, 100)
+	if !strings.Contains(row, "Find: match") || strings.Contains(row, "File Diverged") {
+		t.Fatalf("row = %q, want temporary message without badge", row)
+	}
+	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.MessageStyle, "temporary message")
+
+	// When the message clears, the localized badge returns.
+	statusBar.message = ""
+	screen = newTestScreen(t, 100, 1)
+	statusBar.Draw(screen)
+	row = screenRow(screen, 0, 100)
+	if !strings.Contains(row, "File Diverged  file.md") {
+		t.Errorf("row = %q, want badge to return", row)
+	}
+	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.WarningStyle, "badge after message")
+	assertStyleColors(t, styleAt(screen, len("File Diverged  "), 0), statusBar.Style, "filename after message")
+}
+
+func TestDrawTruncatesAndHidesFilenameBeforeRightStatus(t *testing.T) {
+	longName := "very/long/path/to/some/really-long-file-name.md"
+
+	screen := newTestScreen(t, 80, 1)
+	statusBar := NewStatusBar(tview.NewApplication())
+	statusBar.SetRect(0, 0, 80, 1)
+	statusBar.Filename = longName
+	statusBar.DiskDiverged = true
+	statusBar.Line = 1
+	statusBar.Col = 1
+	statusBar.TabSize = 4
+	statusBar.LineEndings = "LF"
+
+	statusBar.Draw(screen)
+	row := screenRow(screen, 0, 80)
+	if !strings.Contains(row, "File Diverged  ") {
+		t.Errorf("row = %q, want diverged badge", row)
+	}
+	if !strings.Contains(row, "...") {
+		t.Errorf("row = %q, expected truncated filename with ellipsis", row)
+	}
+	if strings.Contains(row, longName) {
+		t.Errorf("row = %q unexpectedly contains full long filename", row)
+	}
+	if !strings.Contains(row, "Ln 1, Col 1") || !strings.Contains(row, "F12: Menu") {
+		t.Errorf("row = %q lost right-side status", row)
+	}
+
+	// At width 61 the right block starts at x=17 and the left side must leave
+	// two blank columns before it. Only the badge fits, so the filename is
+	// hidden completely.
+	screen = newTestScreen(t, 61, 1)
+	statusBar.SetRect(0, 0, 61, 1)
+	statusBar.Draw(screen)
+	row = screenRow(screen, 0, 61)
+	if !strings.Contains(row, "File Diverged") {
+		t.Errorf("row = %q, want badge", row)
+	}
+	if strings.Contains(row, "very") || strings.Contains(row, "...") {
+		t.Errorf("row = %q, filename should be hidden with no room", row)
+	}
+	if strings.Contains(row, "File Di") && row[15:17] != "  " {
+		t.Errorf("row = %q, expected two-column gap before right status", row)
 	}
 }
 

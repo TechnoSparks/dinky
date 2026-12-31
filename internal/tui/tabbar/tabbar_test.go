@@ -228,6 +228,68 @@ func TestSetTabTitle(t *testing.T) {
 	}
 }
 
+func TestSetTabAlertUpdatesWidthAndDrawsMarker(t *testing.T) {
+	tb := NewTabBar()
+	tb.SetRect(0, 0, 30, 1)
+	tb.AddTab("file.md", "a")
+
+	baseWidth := tb.tabs[0].width
+	tb.SetTabAlert("a", true)
+	if !tb.tabs[0].Alert {
+		t.Error("alert flag was not set")
+	}
+	if got, want := tb.tabs[0].width, baseWidth+2; got != want {
+		t.Errorf("width with alert = %d, want %d", got, want)
+	}
+
+	screen := newTabBarScreen(t, 30, 1)
+	tb.Draw(screen)
+	assertCellRune(t, screen, 2, 0, '!')
+	assertCellRune(t, screen, 3, 0, ' ')
+	assertCellRune(t, screen, 4, 0, 'f')
+
+	tb.SetTabAlert("a", false)
+	if got, want := tb.tabs[0].width, baseWidth; got != want {
+		t.Errorf("width after clearing alert = %d, want %d", got, want)
+	}
+	screen = newTabBarScreen(t, 30, 1)
+	tb.Draw(screen)
+	assertCellRune(t, screen, 2, 0, 'f')
+
+	// Unknown IDs and no-op updates are harmless.
+	tb.SetTabAlert("missing", true)
+	tb.SetTabAlert("a", false)
+}
+
+func TestTabWidthChangeRescrollsActiveTab(t *testing.T) {
+	tb := NewTabBar()
+	tb.SetRect(0, 0, 30, 1)
+	tb.AddTab("aaa", "a")
+	tb.AddTab("bbb", "b")
+	tb.AddTab("ccc", "c")
+	tb.AddTab("ddd", "d")
+
+	tb.SetActive("c")
+	if tb.hscroll != 2 {
+		t.Fatalf("hscroll after activating c = %d, want 2", tb.hscroll)
+	}
+
+	// Widening an earlier tab shifts the active tab right; hscroll must follow.
+	tb.SetTabAlert("a", true)
+	if tb.hscroll != 4 {
+		t.Errorf("hscroll after widening first tab = %d, want 4", tb.hscroll)
+	}
+
+	// Shrinking it keeps the active tab visible.
+	tb.SetTabAlert("a", false)
+	if tb.hscroll > 4 {
+		t.Errorf("hscroll after narrowing first tab = %d, want <= 4", tb.hscroll)
+	}
+	if activeRight := 20 + 10 - tb.hscroll; activeRight > 28 {
+		t.Errorf("active tab right edge = %d, want <= 28", activeRight)
+	}
+}
+
 func TestActiveAndSetActive(t *testing.T) {
 	tb := NewTabBar()
 	tb.AddTab("aaa", "a")

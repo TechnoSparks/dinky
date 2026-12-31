@@ -14,6 +14,7 @@ func createMenus() []*menu.Menu {
 		{Title: "[::u]F[::U]ile", Shortcut: 'f', Items: []*menu.MenuItem{
 			{ID: ACTION_NEW, Title: "New", Callback: handleDinkyAction},
 			{ID: ACTION_OPEN_FILE, Title: "Open", Callback: handleDinkyAction},
+			{ID: ACTION_RELOAD_FILE, Title: "Reload from Disk", Callback: handleDinkyAction},
 			{ID: ACTION_SAVE_FILE, Title: "Save", Callback: handleDinkyAction},
 			{ID: ACTION_SAVE_FILE_AS, Title: "Save As…", Callback: handleDinkyAction},
 			{ID: ACTION_CLOSE_FILE, Title: "Close", Callback: handleDinkyAction},

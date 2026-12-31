@@ -26,6 +26,8 @@ type StatusBar struct {
 	WarningStyle    tcell.Style
 	Filename        string
 	IsModified      bool
+	DiskDiverged    bool
+	DiskDeleted     bool
 	Line            int
 	Col             int
 	LineEndings     string
@@ -84,26 +86,27 @@ func (statusBar *StatusBar) Draw(screen tcell.Screen) {
 	x, y, width, _ := statusBar.GetInnerRect()
 
 	style := statusBar.Style
-
-	leftMessage := statusBar.Filename
-	if statusBar.IsModified {
-		leftMessage = "M " + leftMessage
+	diskStatus := ""
+	if statusBar.DiskDeleted {
+		diskStatus = "File Deleted"
+	} else if statusBar.DiskDiverged {
+		diskStatus = "File Diverged"
 	}
+
+	// Ephemeral messages take over the whole left portion and its style.
+	temporaryMessage := ""
 	if statusBar.message != "" {
-		leftMessage = statusBar.message
+		temporaryMessage = statusBar.message
 		style = statusBar.MessageStyle
 	}
 	if statusBar.warningMessage != "" {
-		leftMessage = statusBar.warningMessage
+		temporaryMessage = statusBar.warningMessage
 		style = statusBar.WarningStyle
 	}
 	if statusBar.errorMessage != "" {
-		leftMessage = statusBar.errorMessage
+		temporaryMessage = statusBar.errorMessage
 		style = statusBar.ErrorStyle
 	}
-
-	utils.DrawHorizontalLine(screen, x, y, width, style, ' ')
-	utils.DrawText(screen, x, y, leftMessage, style)
 
 	overwrite := "    "
 	if statusBar.IsOverwriteMode {
@@ -116,5 +119,66 @@ func (statusBar *StatusBar) Draw(screen tcell.Screen) {
 	}
 	rightMessage := fmt.Sprintf("%s  Tab Size: %d  %s  F12: Menu", cursorMessage, statusBar.TabSize, statusBar.LineEndings)
 	rx := width - runewidth.StringWidth(rightMessage) - 1
+
+	// Leave a margin before the right-hand status information.
+	const rightGap = 2
+	leftMaxX := rx - rightGap
+	if leftMaxX < x {
+		leftMaxX = x
+	}
+
+	utils.DrawHorizontalLine(screen, x, y, width, style, ' ')
+
+	leftX := x
+	drawLeft := func(text string, textStyle tcell.Style) {
+		if leftX >= leftMaxX || text == "" {
+			return
+		}
+		clipped := runewidth.Truncate(text, leftMaxX-leftX, "")
+		utils.DrawText(screen, leftX, y, clipped, textStyle)
+		leftX += runewidth.StringWidth(clipped)
+	}
+
+	if temporaryMessage != "" {
+		drawLeft(temporaryMessage, style)
+	} else if diskStatus != "" {
+		baseStyle := statusBar.Style
+		if statusBar.IsModified {
+			drawLeft("M  ", baseStyle)
+		}
+		badgeStyle := statusBar.WarningStyle
+		if statusBar.DiskDeleted {
+			badgeStyle = statusBar.ErrorStyle
+		}
+		drawLeft(diskStatus, badgeStyle)
+
+		// The filename only appears if there is room for the separator and at
+		// least one character; otherwise hide it completely.
+		if remaining := leftMaxX - leftX; remaining > 2 {
+			drawLeft("  ", baseStyle)
+			drawLeft(truncateStatusText(statusBar.Filename, leftMaxX-leftX), baseStyle)
+		}
+	} else {
+		baseStyle := statusBar.Style
+		if statusBar.IsModified {
+			drawLeft("M ", baseStyle)
+		}
+		drawLeft(truncateStatusText(statusBar.Filename, leftMaxX-leftX), baseStyle)
+	}
+
 	utils.DrawText(screen, rx, y, rightMessage, style)
+}
+
+func truncateStatusText(text string, maxWidth int) string {
+	if maxWidth <= 0 || text == "" {
+		return ""
+	}
+	if runewidth.StringWidth(text) <= maxWidth {
+		return text
+	}
+	const ellipsis = "..."
+	if maxWidth <= len(ellipsis) {
+		return runewidth.Truncate(text, maxWidth, "")
+	}
+	return runewidth.Truncate(text, maxWidth, ellipsis)
 }

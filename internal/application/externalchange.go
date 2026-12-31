@@ -1,21 +1,28 @@
 package application
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
-	"github.com/sedwards2009/smidgen/micro/buffer"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 // fileChangePollInterval controls how often open files are checked for
 // changes made outside Dinky. The check only stats the file; its contents are
 // read (and hashed) when the file metadata changes.
 const fileChangePollInterval = time.Second
+
+// Watcher wake-up events are injected as an otherwise-unused key event so the
+// watcher goroutine never blocks on the UI event loop.
+const (
+	fileChangeWakeRune      = '\uE000'
+	fileChangeWakeModifiers = tcell.ModCtrl | tcell.ModAlt
+)
 
 // diskFileState is a snapshot of a file as it was last seen on disk.
 type diskFileState struct {
@@ -26,67 +33,129 @@ type diskFileState struct {
 	hash    [sha256.Size]byte
 }
 
-// pendingFileChangeUUIDs holds buffers waiting for a change dialog, in order.
-// Only one dialog is ever shown at a time.
-var pendingFileChangeUUIDs []string
-
-func readDiskFile(filename string) ([]byte, diskFileState, error) {
-	info, err := os.Stat(filename)
-	if err != nil {
-		return nil, diskFileState{}, err
-	}
-	contents, err := os.ReadFile(filename)
-	if err != nil {
-		return nil, diskFileState{}, err
-	}
-	return contents, diskFileState{
+func diskStateFromFileInfo(info os.FileInfo, contents []byte) diskFileState {
+	return diskFileState{
 		exists:  true,
 		info:    info,
 		size:    int64(len(contents)),
 		modTime: info.ModTime(),
 		hash:    sha256.Sum256(contents),
-	}, nil
+	}
 }
 
-func captureDiskFileState(filename string) diskFileState {
-	_, state, err := readDiskFile(filename)
+func readDiskFile(filename string) ([]byte, diskFileState, error) {
+	file, err := os.Open(filename)
+	if err != nil {
+		return nil, diskFileState{}, err
+	}
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil {
+		return nil, diskFileState{}, err
+	}
+	contents, err := io.ReadAll(file)
+	if err != nil {
+		return nil, diskFileState{}, err
+	}
+	return contents, diskStateFromFileInfo(info, contents), nil
+}
+
+// diskStateFromContents builds a snapshot using the contents already in hand
+// plus the current file metadata, avoiding an extra read of the file.
+func diskStateFromContents(filename string, contents []byte) diskFileState {
+	info, err := os.Stat(filename)
 	if err != nil {
 		return diskFileState{}
 	}
-	return state
+	return diskStateFromFileInfo(info, contents)
 }
 
-// checkForExternalChange reports whether the file on disk now differs from the
-// state last recorded for this buffer. Renamed/replaced files (including
-// atomic saves by other editors) are detected via the file identity check.
-func (fb *FileBuffer) checkForExternalChange() bool {
+func setTabDiskAlert(fb *FileBuffer) {
+	if tabBarLine != nil {
+		tabBarLine.SetTabAlert(fb.uuid, fb.diskDiverged || fb.diskDeleted)
+	}
+}
+
+func (fb *FileBuffer) setDiskSynced(state diskFileState) {
+	fb.diskBaseline = state
+	fb.diskObserved = state
+	fb.diskDiverged = false
+	fb.diskDeleted = false
+	setTabDiskAlert(fb)
+}
+
+// updateDiskStatus checks whether the file on disk still matches the buffer's
+// saved baseline and updates the non-modal divergence flags. It returns true
+// when the alert state changed.
+func (fb *FileBuffer) updateDiskStatus() bool {
 	if fb.filename == "" {
 		return false
 	}
 
+	previousDiverged := fb.diskDiverged
+	previousDeleted := fb.diskDeleted
+
+	diverged := false
+	deleted := false
+
 	info, err := os.Stat(fb.filename)
 	if err != nil {
-		return false
+		if !os.IsNotExist(err) {
+			return false
+		}
+		fb.diskObserved = diskFileState{}
+		if fb.diskBaseline.exists {
+			diverged = true
+			deleted = true
+		}
+	} else {
+		var state diskFileState
+		switch {
+		case fb.diskBaseline.exists && fb.diskBaseline.info != nil &&
+			os.SameFile(info, fb.diskBaseline.info) &&
+			info.Size() == fb.diskBaseline.size &&
+			info.ModTime().Equal(fb.diskBaseline.modTime):
+			// Unchanged since the last load/save/reload.
+			state = fb.diskBaseline
+			fb.diskObserved = state
+		case fb.diskObserved.exists && fb.diskObserved.info != nil &&
+			os.SameFile(info, fb.diskObserved.info) &&
+			info.Size() == fb.diskObserved.size &&
+			info.ModTime().Equal(fb.diskObserved.modTime):
+			state = fb.diskObserved
+		default:
+			_, newState, readErr := readDiskFile(fb.filename)
+			if readErr != nil {
+				if os.IsNotExist(readErr) && fb.diskBaseline.exists {
+					fb.diskObserved = diskFileState{}
+					diverged = true
+					deleted = true
+				} else {
+					return false
+				}
+			} else {
+				state = newState
+				fb.diskObserved = state
+				if fb.diskBaseline.exists && fb.diskBaseline.hash == state.hash {
+					// Content matches the baseline (e.g. touched or restored);
+					// refresh metadata without flagging divergence.
+					fb.diskBaseline = state
+				}
+			}
+		}
+		if !deleted {
+			diverged = !fb.diskBaseline.exists || fb.diskBaseline.hash != state.hash
+		}
 	}
 
-	previous := fb.diskState
-	if previous.exists && previous.info != nil &&
-		os.SameFile(info, previous.info) &&
-		info.Size() == previous.size &&
-		info.ModTime().Equal(previous.modTime) {
+	if diverged == previousDiverged && deleted == previousDeleted {
 		return false
 	}
-
-	_, state, err := readDiskFile(fb.filename)
-	if err != nil {
-		return false
-	}
-
-	fb.diskState = state
-	if !previous.exists {
-		return true
-	}
-	return previous.hash != state.hash
+	fb.diskDiverged = diverged
+	fb.diskDeleted = deleted
+	setTabDiskAlert(fb)
+	return true
 }
 
 // reloadFromDisk replaces the buffer contents with the current contents of the
@@ -97,8 +166,8 @@ func (fb *FileBuffer) reloadFromDisk() error {
 		return err
 	}
 
-	replaceBufferContents(fb.buffer, contents)
-	fb.diskState = state
+	fb.buffer.ReloadFromBytes(contents)
+	fb.setDiskSynced(state)
 	fb.editor.Relocate()
 	if fb == currentFileBuffer {
 		syncMenuFromBuffer(fb.buffer)
@@ -106,119 +175,101 @@ func (fb *FileBuffer) reloadFromDisk() error {
 	return nil
 }
 
-func replaceBufferContents(buf *buffer.Buffer, contents []byte) {
-	lineArray := buffer.NewLineArray(uint64(len(contents)), buffer.FFAuto, bytes.NewReader(contents))
-	if lineArray.Endings == buffer.FFDos {
-		buf.Settings["fileformat"] = "dos"
-	} else {
-		lineArray.Endings = buffer.FFUnix
-		buf.Settings["fileformat"] = "unix"
-	}
-
-	buf.SharedBuffer.LineArray = lineArray
-	buf.HasSuggestions = false
-	buf.UndoStack = new(buffer.TEStack)
-	buf.RedoStack = new(buffer.TEStack)
-
-	buf.DeselectCursors()
-	buf.RelocateCursors()
-
-	buf.UpdateRules()
-	if buf.LinesNum() > 0 {
-		buf.MarkModified(0, buf.LinesNum()-1)
-	}
-	buf.ClearModified()
-}
-
-func queuePendingFileChange(uuid string) {
-	if slices.Contains(pendingFileChangeUUIDs, uuid) {
-		return
-	}
-	pendingFileChangeUUIDs = append(pendingFileChangeUUIDs, uuid)
-}
-
-func removePendingFileChange(uuid string) {
-	if idx := slices.Index(pendingFileChangeUUIDs, uuid); idx >= 0 {
-		pendingFileChangeUUIDs = slices.Delete(pendingFileChangeUUIDs, idx, idx+1)
-	}
-}
-
-// checkForExternalFileChanges polls all open files and shows the next change
-// dialog when one is due. It must run on the tview main loop.
+// checkForExternalFileChanges polls all open files and updates their tab/status
+// markers. It must run on the tview main loop.
 func checkForExternalFileChanges() {
 	for _, fb := range fileBuffers {
 		if fb.filename == "" {
 			continue
 		}
-		if fb.checkForExternalChange() {
-			queuePendingFileChange(fb.uuid)
-		}
-	}
-	showNextPendingFileChange()
-}
-
-func showNextPendingFileChange() {
-	// Never stack a change dialog on top of another modal dialog.
-	if modalPages == nil || modalPages.GetPageCount() > 1 {
-		return
-	}
-
-	for len(pendingFileChangeUUIDs) > 0 {
-		uuid := pendingFileChangeUUIDs[0]
-		pendingFileChangeUUIDs = pendingFileChangeUUIDs[1:]
-
-		fb := getFileBufferByID(uuid)
-		if fb == nil || fb.filename == "" {
-			continue
-		}
-
-		showFileChangedDialog(fb)
-		return
+		fb.updateDiskStatus()
 	}
 }
 
-func showFileChangedDialog(fb *FileBuffer) {
+func handleReloadFile() tview.Primitive {
+	fb := getFileBufferByID(fileBufferID)
+	if fb == nil || fb.filename == "" {
+		statusBar.ShowWarning("No file to reload")
+		return nil
+	}
+	fb.updateDiskStatus()
+	if fb.diskDeleted {
+		statusBar.ShowError("Cannot reload: file was deleted or moved on disk")
+		return nil
+	}
+	if !fb.diskDiverged {
+		statusBar.ShowMessage("File is already up to date")
+		return nil
+	}
+
+	reload := func() {
+		if err := fb.reloadFromDisk(); err != nil {
+			ShowOkDialog("Reload failed",
+				fmt.Sprintf("Could not reload %s:\n%v", filepath.Base(fb.filename), err), nil)
+			return
+		}
+		statusBar.ShowMessage("Reloaded " + filepath.Base(fb.filename))
+	}
+
+	if fb.buffer.Modified() {
+		return ShowConfirmDialog("File has unsaved changes. Reload anyway?", reload, func() {})
+	}
+	reload()
+	return nil
+}
+
+func showSaveConflictDialog(fb *FileBuffer) {
 	name := filepath.Base(fb.filename)
-	modified := fb.buffer.Modified()
 
-	message := fmt.Sprintf("%s has changed on disk.\n\nReload it to see the new contents.", name)
-	if modified {
+	if fb.diskDeleted {
+		ShowMessageDialog("File deleted on disk",
+			fmt.Sprintf("%s was deleted or moved on disk.\n\nSaving now will recreate the file.", name),
+			[]string{"Overwrite", "Cancel"},
+			func() {
+				CloseMessageDialog()
+			},
+			func(button string, index int) {
+				CloseMessageDialog()
+				if index == 0 {
+					writeCurrentFileBuffer()
+				}
+			})
+		messageDialog.FocusButton(1)
+		return
+	}
+
+	message := fmt.Sprintf("%s has changed on disk since it was loaded.\n\n"+
+		"Reload to load the disk version, Overwrite to replace it with your buffer, "+
+		"or Cancel to keep editing.", name)
+	if fb.buffer.Modified() {
 		message += "\n\nYour buffer has unsaved changes. Reloading will discard them."
 	}
 
-	ShowMessageDialog("File changed on disk", message, []string{"Reload", "Dismiss"},
+	ShowMessageDialog("File changed on disk", message,
+		[]string{"Reload", "Overwrite", "Cancel"},
 		func() {
-			// Escape/close keeps the current buffer contents.
 			CloseMessageDialog()
-			removePendingFileChange(fb.uuid)
-			statusBar.ShowMessage("Kept current contents of " + name)
-			showNextPendingFileChange()
 		},
 		func(button string, index int) {
 			CloseMessageDialog()
-			removePendingFileChange(fb.uuid)
-			if index == 0 {
+			switch index {
+			case 0:
 				if err := fb.reloadFromDisk(); err != nil {
 					ShowOkDialog("Reload failed",
-						fmt.Sprintf("Could not reload %s:\n%v", name, err),
-						showNextPendingFileChange)
+						fmt.Sprintf("Could not reload %s:\n%v", name, err), nil)
 					return
 				}
 				statusBar.ShowMessage("Reloaded " + name)
-			} else {
-				statusBar.ShowMessage("Kept current contents of " + name)
+			case 1:
+				writeCurrentFileBuffer()
 			}
-			showNextPendingFileChange()
 		})
-
-	// When local edits would be lost, default to the non-destructive choice.
-	if modified {
-		messageDialog.FocusButton(1)
-	}
+	// Default to the non-destructive choice.
+	messageDialog.FocusButton(2)
 }
 
-// startExternalChangeWatcher starts polling open files for external changes.
-// The returned function stops the watcher.
+// startExternalChangeWatcher polls open files for external changes. The
+// returned function stops the watcher.
 func startExternalChangeWatcher() func() {
 	stop := make(chan struct{})
 	go func() {
@@ -235,7 +286,7 @@ func startExternalChangeWatcher() func() {
 					return
 				default:
 				}
-				app.QueueUpdateDraw(checkForExternalFileChanges)
+				app.QueueEvent(tcell.NewEventKey(tcell.KeyRune, fileChangeWakeRune, fileChangeWakeModifiers))
 			}
 		}
 	}()
@@ -243,4 +294,10 @@ func startExternalChangeWatcher() func() {
 	return func() {
 		close(stop)
 	}
+}
+
+func isFileChangeWakeEvent(event *tcell.EventKey) bool {
+	return event.Key() == tcell.KeyRune &&
+		event.Rune() == fileChangeWakeRune &&
+		event.Modifiers() == fileChangeWakeModifiers
 }

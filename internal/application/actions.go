@@ -34,6 +34,7 @@ const (
 	ACTION_NEW                        = "NewFile"
 	ACTION_CLOSE_FILE                 = "CloseFile"
 	ACTION_OPEN_FILE                  = "OpenFile"
+	ACTION_RELOAD_FILE                = "ReloadFile"
 	ACTION_SAVE_FILE                  = "SaveFile"
 	ACTION_SAVE_FILE_AS               = "SaveFileAs"
 	ACTION_OPEN_FILE_MENU             = "OpenFileMenu"
@@ -86,6 +87,7 @@ func init() {
 		ACTION_NEW:                        handleNewFile,
 		ACTION_CLOSE_FILE:                 handleCloseFile,
 		ACTION_OPEN_FILE:                  handleOpenFile,
+		ACTION_RELOAD_FILE:                handleReloadFile,
 		ACTION_OPEN_FILE_MENU:             handleOpenFileMenu,
 		ACTION_OPEN_EDIT_MENU:             handleOpenEditMenu,
 		ACTION_OPEN_SELECTION_MENU:        handleOpenSelectionMenu,
@@ -215,6 +217,13 @@ func bufferToBytes(buffer *buffer.Buffer) []byte {
 }
 
 func writeFile(filename string, buf *buffer.Buffer) (ok bool, message string) {
+	ok, message, _ = writeFileWithDiskState(filename, buf)
+	return ok, message
+}
+
+// writeFileWithDiskState writes the file and also returns a snapshot of the
+// written bytes, so callers don't need to re-read the file to update tracking.
+func writeFileWithDiskState(filename string, buf *buffer.Buffer) (ok bool, message string, state diskFileState) {
 	// Keep the on-disk line endings consistent with Dinky's EOL setting.
 	if isBufferCRLF(buf) {
 		buf.LineArray.Endings = buffer.FFDos
@@ -238,7 +247,12 @@ func writeFile(filename string, buf *buffer.Buffer) (ok bool, message string) {
 
 	err := renameio.WriteFile(filename, contents, 0644)
 	if err != nil {
-		return false, "Error writing file: " + err.Error()
+		return false, "Error writing file: " + err.Error(), diskFileState{}
+	}
+
+	// Build the disk snapshot from the exact bytes we wrote plus metadata.
+	if info, statErr := os.Stat(filename); statErr == nil {
+		state = diskStateFromFileInfo(info, contents)
 	}
 
 	// Add the final newline to the buffer itself so the editor reflects it
@@ -256,26 +270,34 @@ func writeFile(filename string, buf *buffer.Buffer) (ok bool, message string) {
 		}
 	}
 
-	return true, "Wrote file " + filename
+	return true, "Wrote file " + filename, state
 }
 
 func handleSaveFile() tview.Primitive {
 	fileBuffer := getFileBufferByID(fileBufferID)
 	if fileBuffer.filename == "" {
 		return handleSaveFileAs()
-	} else {
-		writeCurrentFileBuffer()
 	}
+	// Check synchronously so a change made since the last poll is not
+	// overwritten without prompting.
+	fileBuffer.updateDiskStatus()
+	if fileBuffer.diskDiverged || fileBuffer.diskDeleted {
+		showSaveConflictDialog(fileBuffer)
+		return nil
+	}
+	writeCurrentFileBuffer()
 	return nil
 }
 
 func writeCurrentFileBuffer() {
 	fileBuffer := getFileBufferByID(fileBufferID)
-	ok, message := writeFile(fileBuffer.filename, fileBuffer.buffer)
-	fileBuffer.buffer.ClearModified()
+	ok, message, state := writeFileWithDiskState(fileBuffer.filename, fileBuffer.buffer)
 	if ok {
-		fileBuffer.diskState = captureDiskFileState(fileBuffer.filename)
-		removePendingFileChange(fileBuffer.uuid)
+		fileBuffer.buffer.ClearModified()
+		if !state.exists {
+			state = diskStateFromContents(fileBuffer.filename, bufferToBytes(fileBuffer.buffer))
+		}
+		fileBuffer.setDiskSynced(state)
 		statusBar.ShowMessage(message)
 	} else {
 		statusBar.ShowError(message)
@@ -291,7 +313,7 @@ func handleSaveFileAs() tview.Primitive {
 				return
 			}
 			fileBuffer.filename = filePath
-			fileBuffer.diskState = diskFileState{}
+			fileBuffer.setDiskSynced(diskFileState{})
 			tabBarLine.SetTabTitle(fileBufferID, filepath.Base(fileBuffer.filename))
 			writeCurrentFileBuffer()
 		})
@@ -316,7 +338,6 @@ func handleCloseFile() tview.Primitive {
 }
 
 func closeFile(fileBufferID string) {
-	removePendingFileChange(fileBufferID)
 	tabBarLine.RemoveTab(fileBufferID)
 	editorPages.RemovePage(fileBufferID)
 

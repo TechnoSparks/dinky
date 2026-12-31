@@ -70,9 +70,14 @@ type FileBuffer struct {
 	uuid     string
 	filename string
 
-	// diskState is the last-known state of filename on disk, used to detect
-	// changes made by other programs.
-	diskState diskFileState
+	// diskBaseline is the disk state matching the buffer's saved content.
+	// diskObserved caches the latest disk state so unchanged files are only
+	// stat'ed, not re-read. diskDiverged/diskDeleted reflect whether the file
+	// on disk currently differs from diskBaseline.
+	diskBaseline diskFileState
+	diskObserved diskFileState
+	diskDiverged bool
+	diskDeleted  bool
 
 	// Cached visual width of the longest line, used to size the horizontal
 	// scrollbar. Recomputed when the buffer is modified or the tab size changes.
@@ -130,6 +135,14 @@ func colorschemeWarning(colorSchemeName string, problems []string) string {
 }
 
 func newFile(contents string, filename string) {
+	var state diskFileState
+	if filename != "" {
+		state = diskStateFromContents(filename, []byte(contents))
+	}
+	newFileWithDiskState(contents, filename, state)
+}
+
+func newFileWithDiskState(contents string, filename string, state diskFileState) {
 	buffer := smidgen.NewBufferFromString(contents, filename)
 	editor := smidgen.NewView(app, buffer)
 	buffer.Path = filename // femto uses this to determine the file type
@@ -208,7 +221,8 @@ func newFile(contents string, filename string) {
 		filename: filename,
 	}
 	if filename != "" {
-		fileBuffer.diskState = captureDiskFileState(filename)
+		fileBuffer.diskBaseline = state
+		fileBuffer.diskObserved = state
 	}
 
 	fileBuffer.openFindbar = func() {
@@ -310,12 +324,12 @@ func syncFindbarReplaceTextHistory(history []string, originalFindbar *findbar.Fi
 }
 
 func loadFile(filename string) string {
-	contents, err := os.ReadFile(filename)
+	contents, state, err := readDiskFile(filename)
 	if err != nil {
 		newFile("", filename)
 		return fmt.Sprintf("Failed to read file '%s':\n%v", filename, err)
 	}
-	newFile(string(contents), filename)
+	newFileWithDiskState(string(contents), filename, state)
 	return ""
 }
 
@@ -451,6 +465,8 @@ func syncStatusBarFromFileBuffer(statusBar *statusbar.StatusBar) {
 	statusBar.Col = fileBuffer.editor.Cursor().X + 1
 
 	statusBar.IsModified = fileBuffer.buffer.Modified()
+	statusBar.DiskDiverged = fileBuffer.diskDiverged
+	statusBar.DiskDeleted = fileBuffer.diskDeleted
 
 	tabSize := int(fileBuffer.buffer.Settings["tabsize"].(float64))
 	statusBar.TabSize = tabSize
@@ -674,6 +690,10 @@ func Main() {
 		// Disable Ctrl-C quitting the app
 		if event.Key() == tcell.KeyCtrlC {
 			return tcell.NewEventKey(tcell.KeyCtrlC, event.Rune(), event.Modifiers())
+		}
+		if isFileChangeWakeEvent(event) {
+			checkForExternalFileChanges()
+			return nil
 		}
 		return event
 	})

@@ -34,7 +34,6 @@ func newTestHarness(t *testing.T) *testHarness {
 	inputDialog = nil
 	fileDialog = nil
 	settingsDialog = nil
-	pendingFileChangeUUIDs = nil
 
 	settings = settingstype.DefaultSettings()
 	initKeyBindings()
@@ -74,12 +73,12 @@ func newTestHarness(t *testing.T) *testHarness {
 
 	tabBarLine = tabbar.NewTabBar()
 	statusBar = statusbar.NewStatusBar(app)
+	statusBar.UpdateHook = syncStatusBarFromFileBuffer
 
 	t.Cleanup(func() {
 		fileBuffers = nil
 		fileBufferID = ""
 		currentFileBuffer = nil
-		pendingFileChangeUUIDs = nil
 	})
 
 	return &testHarness{t: t, screen: screen}

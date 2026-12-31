@@ -54,6 +54,7 @@ type TabBar struct {
 type Tab struct {
 	Title string
 	ID    string
+	Alert bool
 	width int
 	// renderX is the tab's current left edge in layout coordinates (before
 	// hscroll), as a float so it can ease toward its target. placed is false
@@ -92,26 +93,40 @@ func (tabBar *TabBar) Active() (int, string) {
 }
 
 func (tabBar *TabBar) SetActive(id string) {
-	pos := 0
 	for i, tab := range tabBar.tabs {
 		if tab.ID == id {
 			tabBar.active = i
-
-			_, _, width, _ := tabBar.GetInnerRect()
-			if tabBar.isOverflow() {
-				width -= 2
-			}
-			overhang := pos - tabBar.hscroll + tab.width - width
-			if overhang > 0 {
-				tabBar.hscroll += overhang
-			}
-
-			if tabBar.hscroll > pos {
-				tabBar.hscroll = pos
-			}
-			break
+			tabBar.scrollActiveIntoView()
+			return
 		}
-		pos += tab.width
+	}
+}
+
+// scrollActiveIntoView adjusts hscroll so the active tab stays visible. It is
+// called when the active tab changes and whenever a tab's width changes.
+func (tabBar *TabBar) scrollActiveIntoView() {
+	if tabBar.active < 0 || tabBar.active >= len(tabBar.tabs) {
+		return
+	}
+
+	pos := 0
+	for i := 0; i < tabBar.active; i++ {
+		pos += tabBar.tabs[i].width
+	}
+
+	_, _, width, _ := tabBar.GetInnerRect()
+	if tabBar.isOverflow() {
+		width -= 2
+	}
+	overhang := pos - tabBar.hscroll + tabBar.tabs[tabBar.active].width - width
+	if overhang > 0 {
+		tabBar.hscroll += overhang
+	}
+	if tabBar.hscroll > pos {
+		tabBar.hscroll = pos
+	}
+	if tabBar.hscroll < 0 {
+		tabBar.hscroll = 0
 	}
 }
 
@@ -122,7 +137,11 @@ func (tabBar *TabBar) AddTab(title string, id string) {
 }
 
 func computeTabWidth(tab Tab) int {
-	return 1 + tabNamePadding + runewidth.StringWidth(tab.Title) + 1 + 1 + 1 + 2
+	width := 1 + tabNamePadding + runewidth.StringWidth(tab.Title) + 1 + 1 + 1 + 2
+	if tab.Alert {
+		width += 2 // "! "
+	}
+	return width
 }
 
 func (tabBar *TabBar) RemoveTab(id string) {
@@ -145,9 +164,30 @@ func (tabBar *TabBar) SetTabTitle(id string, title string) {
 				tabBar.tabs[i].width = newWidth
 				// A width change shifts every following tab; slide them.
 				tabBar.startAnim()
+				tabBar.scrollActiveIntoView()
 			}
 			break
 		}
+	}
+}
+
+// SetTabAlert shows or hides the "! " disk-alert marker on a tab.
+func (tabBar *TabBar) SetTabAlert(id string, alert bool) {
+	for i := range tabBar.tabs {
+		if tabBar.tabs[i].ID != id {
+			continue
+		}
+		if tabBar.tabs[i].Alert == alert {
+			return
+		}
+		tabBar.tabs[i].Alert = alert
+		newWidth := computeTabWidth(tabBar.tabs[i])
+		if newWidth != tabBar.tabs[i].width {
+			tabBar.tabs[i].width = newWidth
+			tabBar.startAnim()
+			tabBar.scrollActiveIntoView()
+		}
+		return
 	}
 }
 
@@ -226,6 +266,10 @@ func (tabBar *TabBar) drawTab(screen tcell.Screen, i, x0, y, width int) {
 	// terminal and font.
 	put(' ', textStyle)
 	for j := 0; j < tabNamePadding; j++ {
+		put(' ', textStyle)
+	}
+	if tab.Alert {
+		put('!', textStyle)
 		put(' ', textStyle)
 	}
 	for _, c := range tab.Title {
