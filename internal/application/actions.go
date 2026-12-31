@@ -274,6 +274,8 @@ func writeCurrentFileBuffer() {
 	ok, message := writeFile(fileBuffer.filename, fileBuffer.buffer)
 	fileBuffer.buffer.ClearModified()
 	if ok {
+		fileBuffer.diskState = captureDiskFileState(fileBuffer.filename)
+		removePendingFileChange(fileBuffer.uuid)
 		statusBar.ShowMessage(message)
 	} else {
 		statusBar.ShowError(message)
@@ -289,6 +291,7 @@ func handleSaveFileAs() tview.Primitive {
 				return
 			}
 			fileBuffer.filename = filePath
+			fileBuffer.diskState = diskFileState{}
 			tabBarLine.SetTabTitle(fileBufferID, filepath.Base(fileBuffer.filename))
 			writeCurrentFileBuffer()
 		})
@@ -313,6 +316,7 @@ func handleCloseFile() tview.Primitive {
 }
 
 func closeFile(fileBufferID string) {
+	removePendingFileChange(fileBufferID)
 	tabBarLine.RemoveTab(fileBufferID)
 	editorPages.RemovePage(fileBufferID)
 

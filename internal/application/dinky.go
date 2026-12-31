@@ -70,6 +70,10 @@ type FileBuffer struct {
 	uuid     string
 	filename string
 
+	// diskState is the last-known state of filename on disk, used to detect
+	// changes made by other programs.
+	diskState diskFileState
+
 	// Cached visual width of the longest line, used to size the horizontal
 	// scrollbar. Recomputed when the buffer is modified or the tab size changes.
 	maxLineWidth        int
@@ -202,6 +206,9 @@ func newFile(contents string, filename string) {
 		editor:   editor,
 		uuid:     uuid.New().String(),
 		filename: filename,
+	}
+	if filename != "" {
+		fileBuffer.diskState = captureDiskFileState(filename)
 	}
 
 	fileBuffer.openFindbar = func() {
@@ -833,9 +840,11 @@ func Main() {
 		})
 	}
 
+	stopExternalChangeWatcher := startExternalChangeWatcher()
 	if err := app.Run(); err != nil {
 		log.Fatalf("Application error: %v", err)
 	}
+	stopExternalChangeWatcher()
 
 	// Drop any terminal input (e.g. late mouse reports) left over from the
 	// UI so the shell does not read and echo them at its prompt.
