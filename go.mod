@@ -14,7 +14,7 @@ require (
 
 require github.com/clipperhouse/displaywidth v0.11.0 // indirect
 
-replace github.com/sedwards2009/smidgen => ../smidgen
+replace github.com/sedwards2009/smidgen => github.com/TechnoSparks/smidgen v0.2.0-tcell-v3.1
 
 require (
 	github.com/atotto/clipboard v0.1.4 // indirect

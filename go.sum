@@ -1,3 +1,5 @@
+github.com/TechnoSparks/smidgen v0.2.0-tcell-v3.1 h1:ptTxYXxTGcg90FQDSa0iGdwoko9yLxialJUcZ72g7ig=
+github.com/TechnoSparks/smidgen v0.2.0-tcell-v3.1/go.mod h1:pRJ0Uosc03RBcnRCJtHZHxFNKs0fh185SRHjZ2gxJIs=
 github.com/TechnoSparks/tview v0.42.2-tcell-v3.1 h1:iCzNuJZU++zB4rawxgVTpQWObB0DgNIPDm9mIP5gBkg=
 github.com/TechnoSparks/tview v0.42.2-tcell-v3.1/go.mod h1:dGzesnrTlohy4KBrmdQ+pPq/icIZXAOnjDncGeyoHVY=
 github.com/atotto/clipboard v0.1.4 h1:EH0zSVneZPSuFR11BlR9YppQTVDbh5+16AmcJi4g1z4=
