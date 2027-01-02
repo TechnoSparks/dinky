@@ -3,7 +3,6 @@ package application
 import (
 	"bytes"
 	"dinky/internal/application/settingstype"
-	"dinky/internal/gpm"
 	"dinky/internal/tui/dialog"
 	"dinky/internal/tui/findbar"
 	"dinky/internal/tui/menu"
@@ -18,6 +17,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"syscall"
 
@@ -35,7 +35,6 @@ import (
 
 // -----------------------------------------------------------------
 var app *tview.Application
-var gpmClient *gpm.Client
 var enableLogging bool
 var mouseX, mouseY = -1, -1
 var menus []*menu.Menu
@@ -656,6 +655,22 @@ func findShell() string {
 	return "/bin/sh"
 }
 
+// linuxConsoleGPM reports whether Dinky is running on a Linux virtual console
+// with the GPM daemon available, where tcell uses GPM for mouse input.
+func linuxConsoleGPM() bool {
+	if runtime.GOOS != "linux" {
+		return false
+	}
+	if os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "" {
+		return false
+	}
+	if os.Getenv("TERM") != "linux" {
+		return false
+	}
+	_, err := os.Stat("/dev/gpmctl")
+	return err == nil
+}
+
 func Main() {
 	// Capture the original arguments before parseCommandLine rewrites os.Args.
 	launchArgs = append([]string{}, os.Args[1:]...)
@@ -696,7 +711,13 @@ func Main() {
 			// the mouse moves. Those leftovers get read and echoed by the
 			// shell after quitting. Button and drag reports cover everything
 			// Dinky uses, including click, wheel and drag handling.
-			screen.EnableMouse(tcell.MouseButtonEvents, tcell.MouseDragEvents)
+			if linuxConsoleGPM() {
+				// On the Linux console, tcell v3 uses GPM for mouse events.
+				// Include motion events so Dinky can draw its own pointer cursor.
+				screen.EnableMouse(tcell.MouseButtonEvents, tcell.MouseDragEvents, tcell.MouseMotionEvents)
+			} else {
+				screen.EnableMouse(tcell.MouseButtonEvents, tcell.MouseDragEvents)
+			}
 		}
 		w, _ := screen.Size()
 		dialog.ScreenWidth = w
@@ -833,6 +854,10 @@ func Main() {
 			// nil event here would leave the shared event nil for any follow-up
 			// action fired from the same mouse event.)
 			handleHorizontalWheelScroll(action, event)
+		case action == tview.MouseMove && event.Buttons() == tcell.ButtonNone && linuxConsoleGPM():
+			// Pure GPM motion events do not trigger a redraw on their own;
+			// force one so the drawn pointer cursor follows the mouse.
+			app.ForceDraw()
 		case (action == tview.MouseScrollUp || action == tview.MouseScrollDown) && event.Modifiers()&tcell.ModShift != 0:
 			// Many terminals report horizontal scrolling as Shift + vertical
 			// wheel. Translate it and swallow the event so the editor does not
@@ -848,20 +873,7 @@ func Main() {
 		return event, action
 	})
 
-	// Connect to GPM before Run() (handshake happens now; events injected via QueueEvent).
-	if client, err := gpm.Connect(func(ev tcell.Event) {
-		app.QueueEvent(ev)
-		// Pure-move events (ButtonNone) are not consumed by any tview component, so
-		// they don't trigger a redraw on their own. Force one so the cursor updates.
-		if me, ok := ev.(*tcell.EventMouse); ok && me.Buttons() == tcell.ButtonNone {
-			app.QueueUpdateDraw(func() {})
-		}
-	}); err != nil {
-		log.Printf("GPM connect failed (non-fatal): %v", err)
-	} else if client != nil {
-		gpmClient = client
-		gpmClient.Start()
-
+	if linuxConsoleGPM() {
 		// Chain afterDraw to render a cursor by inverting the cell under the pointer.
 		existingAfterDraw := app.GetAfterDrawFunc()
 		app.SetAfterDrawFunc(func(screen tcell.Screen) {
@@ -903,9 +915,6 @@ func Main() {
 		syscall.Exec(shell, []string{filepath.Base(shell), "-c", pendingInstallerCommand}, os.Environ())
 	}
 
-	if gpmClient != nil {
-		gpmClient.Stop()
-	}
 }
 
 func setupLogging() *os.File {
