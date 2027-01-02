@@ -2,6 +2,9 @@ package dialog
 
 import (
 	"testing"
+	"time"
+
+	"dinky/internal/testutil"
 
 	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
@@ -238,4 +241,56 @@ func TestInputDialogSetSmidgenKeybindings(t *testing.T) {
 
 	// Must not panic; the keybindings are passed to the embedded smidgen view.
 	dialog.SetSmidgenKeybindings(smidgen.Keybindings{})
+}
+
+func TestInputDialogMockTermTypingAndSubmit(t *testing.T) {
+	app, screen := newDialogTestApp(t, 100, 30)
+	dialog := NewInputDialog(app)
+	app.SetRoot(dialog.Flex, true)
+
+	accepted := make(chan string, 1)
+	options := newTestInputDialogOptions()
+	options.DefaultValue = ""
+	options.OnAccept = func(value string, index int) {
+		accepted <- value
+	}
+	dialog.Open(options)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = app.Run()
+	}()
+	t.Cleanup(func() {
+		app.Stop()
+		<-done
+	})
+	app.QueueUpdate(func() {})
+
+	// Feed real terminal bytes through the mock terminal and let tcell parse
+	// them into key events for the tview event loop.
+	screen.InjectText("hello")
+	testutil.WaitFor(t, 2*time.Second, func() bool {
+		return dialog.InputField.GetText() == "hello"
+	})
+
+	screen.InjectRaw([]byte("\t"))
+	testutil.WaitFor(t, 2*time.Second, func() bool {
+		return dialog.Buttons[0].HasFocus()
+	})
+
+	screen.InjectRaw([]byte("\x1b[Z")) // Shift+Tab / Backtab
+	testutil.WaitFor(t, 2*time.Second, func() bool {
+		return dialog.InputField.HasFocus()
+	})
+
+	screen.InjectRaw([]byte("\r"))
+	select {
+	case got := <-accepted:
+		if got != "hello" {
+			t.Errorf("accepted value = %q, want hello", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Enter did not submit the input dialog")
+	}
 }

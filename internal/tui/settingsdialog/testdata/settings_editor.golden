@@ -1,0 +1,23 @@
+  ┌Settings─────────────────────────────────────────────────────────────────┐
+  │                                                                         │
+  │  Editor   Theme   Clipboard                                             │
+  │                                                                         │
+  │ Defaults                                                                │
+  │                                                                         │
+  │ Show Line Numbers:        X    Tab Character:   Tab      Tab Size:  2   │
+  │ Show Whitespace:                                Spaces              4   │
+  │ Show Trailing Whitespace: X                                         8   │
+  │ Soft Wrap:                     Vertical Ruler: 0                    16  │
+  │ Show Match Bracket:       X    (column, 0=off)                          │
+  │ Ensure Final Newline:     X                                             │
+  │                                                                         │
+  │                                                                         │
+  │                                                                         │
+  │                                                                         │
+  │                                                                         │
+  │                                                                         │
+  │                                                                         │
+  │                                                                         │
+  │                                   Settings File…      OK       Cancel   │
+  │                                                                         │
+  └─────────────────────────────────────────────────────────────────────────┘

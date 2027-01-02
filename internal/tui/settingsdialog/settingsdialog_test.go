@@ -263,3 +263,8 @@ func TestSettingsDialogListsUserColorschemes(t *testing.T) {
 		t.Errorf("OK returned ColorScheme = %q, want %q", got.ColorScheme, "my-theme")
 	}
 }
+
+func TestSettingsDialogSnapshot(t *testing.T) {
+	_, screen := newTestDialog(t)
+	testutil.AssertGolden(t, "settings_editor", screen.Snapshot())
+}

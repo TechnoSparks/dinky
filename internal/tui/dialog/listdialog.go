@@ -240,7 +240,7 @@ func (d *ListDialog) handleTabKey(direction int) {
 
 	for i := 0; i < len(widgets); i++ {
 		if widgets[i].HasFocus() {
-			d.app.SetFocus(widgets[(i+direction)%len(widgets)])
+			d.app.SetFocus(widgets[(i+direction+len(widgets))%len(widgets)])
 			return
 		}
 	}

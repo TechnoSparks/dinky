@@ -427,3 +427,26 @@ func TestUpdateHookIsCalledBeforeDraw(t *testing.T) {
 		t.Errorf("UpdateHook calls after second draw = %d, want 2", hookCalls)
 	}
 }
+
+func TestStatusBarSnapshot(t *testing.T) {
+	sb := NewStatusBar(tview.NewApplication())
+	sb.Filename = "notes.txt"
+	sb.Line = 2
+	sb.Col = 5
+	sb.TabSize = 4
+	sb.LineEndings = "LF"
+
+	screen := newTestScreen(t, 80, 1)
+	sb.SetRect(0, 0, 80, 1)
+	sb.Draw(screen)
+	screen.Show()
+	testutil.AssertGolden(t, "statusbar_normal", screen.Snapshot())
+
+	sb.IsModified = true
+	sb.DiskDiverged = true
+	screen = newTestScreen(t, 80, 1)
+	sb.SetRect(0, 0, 80, 1)
+	sb.Draw(screen)
+	screen.Show()
+	testutil.AssertGolden(t, "statusbar_diverged", screen.Snapshot())
+}

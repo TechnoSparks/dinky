@@ -3,6 +3,8 @@ package dialog
 import (
 	"testing"
 
+	"dinky/internal/testutil"
+
 	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
@@ -159,4 +161,13 @@ func TestMessageDialogMouseHandlerConsumesEvents(t *testing.T) {
 	if !consumed || capture != nil {
 		t.Errorf("MouseHandler returned consumed=%v capture=%v, want true, nil", consumed, capture)
 	}
+}
+
+func TestMessageDialogSnapshot(t *testing.T) {
+	app, screen := newDialogTestApp(t, 60, 12)
+	dialog := NewMessageDialog(app)
+	app.SetRoot(dialog.Flex, true)
+	dialog.Open("Save Changes", "Discard unsaved changes?", []string{"Save", "Discard", "Cancel"}, 50, 9)
+	app.ForceDraw()
+	testutil.AssertGolden(t, "message_dialog", screen.Snapshot())
 }

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+	"time"
 
 	"dinky/internal/tui/stylecolor"
 
@@ -1022,4 +1023,76 @@ func TestStopAnim(t *testing.T) {
 
 	// A second call must be a harmless no-op.
 	tb.stopAnim()
+}
+
+func TestTabBarSnapshot(t *testing.T) {
+	tb := NewTabBar()
+	tb.SetRect(0, 0, 40, 1)
+	tb.AddTab("one", "1")
+	tb.AddTab("two", "2")
+	tb.AddTab("three", "3")
+	tb.SetActive("two")
+	screen := newTabBarScreen(t, 40, 1)
+	tb.Draw(screen)
+	screen.Show()
+	testutil.AssertGolden(t, "tabbar_basic", screen.Snapshot())
+
+	overflow := NewTabBar()
+	overflow.SetRect(0, 0, 24, 1)
+	for _, title := range []string{"alpha", "beta", "gamma", "delta"} {
+		overflow.AddTab(title, title)
+	}
+	overflow.SetActive("delta")
+	oscreen := newTabBarScreen(t, 24, 1)
+	overflow.Draw(oscreen)
+	oscreen.Show()
+	testutil.AssertGolden(t, "tabbar_overflow", oscreen.Snapshot())
+}
+
+func TestTabBarMockTermMouseClick(t *testing.T) {
+	screen := newTabBarScreen(t, 30, 1)
+	tb := NewTabBar()
+	tb.AddTab("aaa", "a")
+	tb.AddTab("bbb", "b")
+	tb.AddTab("ccc", "c")
+
+	activeCalls := make(chan string, 4)
+	newTabCalls := make(chan struct{}, 4)
+	tb.OnActive = func(id string, index int) { activeCalls <- id }
+	tb.OnNewTab = func() { newTabCalls <- struct{}{} }
+
+	app := tview.NewApplication()
+	app.SetScreen(screen)
+	app.SetRoot(tb, true)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = app.Run()
+	}()
+	t.Cleanup(func() {
+		app.Stop()
+		<-done
+	})
+	app.QueueUpdate(func() {
+		screen.EnableMouse(tcell.MouseButtonEvents, tcell.MouseDragEvents)
+	})
+
+	// Second tab starts at layout x 9; click inside it.
+	screen.InjectClick(10, 0)
+	select {
+	case got := <-activeCalls:
+		if got != "b" {
+			t.Errorf("OnActive id = %q, want b", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("mouse click did not activate the second tab")
+	}
+
+	// Tabs fit (27 columns in 30) so "+" is at layout x 27.
+	screen.InjectClick(27, 0)
+	select {
+	case <-newTabCalls:
+	case <-time.After(2 * time.Second):
+		t.Fatal("mouse click did not trigger OnNewTab")
+	}
 }

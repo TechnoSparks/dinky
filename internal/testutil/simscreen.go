@@ -10,6 +10,7 @@ import (
 // real screen implementation.
 type SimulationScreen struct {
 	tcell.Screen
+	mt      vt.MockTerm
 	width   int
 	height  int
 	charset string
@@ -34,6 +35,7 @@ func (s *SimulationScreen) rebuild() {
 	if err := scr.Init(); err != nil {
 		panic(err)
 	}
+	s.mt = mt
 	s.Screen = scr
 }
 
@@ -76,4 +78,46 @@ func (s *SimulationScreen) GetContent(x, y int) (mainc rune, combc []rune, style
 // the old tcell v2 Style.Decompose helper.
 func Decompose(style tcell.Style) (fg, bg tcell.Color, attr tcell.AttrMask) {
 	return style.GetForeground(), style.GetBackground(), style.GetAttributes()
+}
+
+// InjectRaw feeds raw terminal input bytes into the mock terminal, letting the
+// real tcell input parser turn them into key/mouse events.
+func (s *SimulationScreen) InjectRaw(data []byte) {
+	if s.mt != nil {
+		s.mt.SendRaw(data)
+	}
+}
+
+// InjectText feeds printable UTF-8 text as terminal input.
+func (s *SimulationScreen) InjectText(text string) {
+	s.InjectRaw([]byte(text))
+}
+
+// InjectClick sends a left mouse press and release at 0-based cell (x, y) using
+// SGR mouse reporting, matching what a real terminal sends.
+func (s *SimulationScreen) InjectClick(x, y int) {
+	seq := []byte("\x1b[<0;" + itoa(x+1) + ";" + itoa(y+1) + "M\x1b[<0;" + itoa(x+1) + ";" + itoa(y+1) + "m")
+	s.InjectRaw(seq)
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [20]byte
+	i := len(b)
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		b[i] = '-'
+	}
+	return string(b[i:])
 }
