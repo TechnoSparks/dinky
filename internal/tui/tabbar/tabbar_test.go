@@ -1,6 +1,7 @@
 package tabbar
 
 import (
+	"dinky/internal/testutil"
 	"math"
 	"reflect"
 	"strconv"
@@ -8,13 +9,13 @@ import (
 
 	"dinky/internal/tui/stylecolor"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
-func newTabBarScreen(t *testing.T, width, height int) tcell.SimulationScreen {
+func newTabBarScreen(t *testing.T, width, height int) *testutil.SimulationScreen {
 	t.Helper()
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("Init simulation screen: %v", err)
 	}
@@ -23,10 +24,10 @@ func newTabBarScreen(t *testing.T, width, height int) tcell.SimulationScreen {
 	return screen
 }
 
-func assertCellStyle(t *testing.T, screen tcell.Screen, x, y int, wantFg, wantBg tcell.Color, wantBold bool) {
+func assertCellStyle(t *testing.T, screen *testutil.SimulationScreen, x, y int, wantFg, wantBg tcell.Color, wantBold bool) {
 	t.Helper()
 	_, _, style, _ := screen.GetContent(x, y)
-	fg, bg, attr := style.Decompose()
+	fg, bg, attr := testutil.Decompose(style)
 	if fg != wantFg {
 		t.Errorf("cell (%d,%d) foreground = %v, want %v", x, y, fg, wantFg)
 	}
@@ -38,7 +39,7 @@ func assertCellStyle(t *testing.T, screen tcell.Screen, x, y int, wantFg, wantBg
 	}
 }
 
-func assertCellRune(t *testing.T, screen tcell.Screen, x, y int, want rune) {
+func assertCellRune(t *testing.T, screen *testutil.SimulationScreen, x, y int, want rune) {
 	t.Helper()
 	got, _, _, _ := screen.GetContent(x, y)
 	if got != want {
@@ -65,7 +66,7 @@ func TestNewTabBar(t *testing.T) {
 		t.Fatal("NewTabBar returned a nil Box")
 	}
 
-	fg, bg, attr := tb.BackgroundStyle.Decompose()
+	fg, bg, attr := testutil.Decompose(tb.BackgroundStyle)
 	if fg != stylecolor.White || bg != stylecolor.Blue {
 		t.Errorf("background colors = %v/%v, want %v/%v", fg, bg, stylecolor.White, stylecolor.Blue)
 	}
@@ -73,7 +74,7 @@ func TestNewTabBar(t *testing.T) {
 		t.Error("background style should be bold")
 	}
 
-	fg, bg, attr = tb.ActiveTabStyle.Decompose()
+	fg, bg, attr = testutil.Decompose(tb.ActiveTabStyle)
 	if fg != stylecolor.White || bg != stylecolor.Black {
 		t.Errorf("active tab colors = %v/%v, want %v/%v", fg, bg, stylecolor.White, stylecolor.Black)
 	}
@@ -81,7 +82,7 @@ func TestNewTabBar(t *testing.T) {
 		t.Error("active tab style should be bold")
 	}
 
-	fg, bg, attr = tb.InactiveTabStyle.Decompose()
+	fg, bg, attr = testutil.Decompose(tb.InactiveTabStyle)
 	if fg != stylecolor.White || bg != stylecolor.InactiveGrey {
 		t.Errorf("inactive tab colors = %v/%v, want %v/%v", fg, bg, stylecolor.White, stylecolor.InactiveGrey)
 	}
@@ -99,10 +100,10 @@ func TestSetTabBackgroundColors(t *testing.T) {
 	tb.SetTabBackgroundColor(tcell.ColorRed)
 	tb.SetTabInactiveBackgroundColor(tcell.ColorGreen)
 
-	if _, bg, _ := tb.ActiveTabStyle.Decompose(); bg != tcell.ColorRed {
+	if bg := tb.ActiveTabStyle.GetBackground(); bg != tcell.ColorRed {
 		t.Errorf("active background = %v, want red", bg)
 	}
-	if _, bg, _ := tb.InactiveTabStyle.Decompose(); bg != tcell.ColorGreen {
+	if bg := tb.InactiveTabStyle.GetBackground(); bg != tcell.ColorGreen {
 		t.Errorf("inactive background = %v, want green", bg)
 	}
 }

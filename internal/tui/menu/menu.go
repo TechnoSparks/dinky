@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/mattn/go-runewidth"
 	"github.com/rivo/tview"
 )
@@ -79,7 +79,7 @@ func (menuBar *MenuBar) Draw(screen tcell.Screen) {
 		padding += " "
 	}
 
-	fg, bg, _ := menuBar.MenuBarStyle.Decompose()
+	fg, bg := menuBar.MenuBarStyle.GetForeground(), menuBar.MenuBarStyle.GetBackground()
 	reverse := menuBar.MenuBarStyle.Foreground(bg).Background(fg)
 
 	dx := 0
@@ -100,7 +100,7 @@ func (menuBar *MenuBar) Draw(screen tcell.Screen) {
 		utils.DrawText(screen, dx, y, padding, style)
 		dx += MENU_BAR_PADDING
 
-		color, bg, _ := style.Decompose()
+		color, bg := style.GetForeground(), style.GetBackground()
 		r, g, b := bg.RGB()
 		taggedTitle := fmt.Sprintf("[:#%02x%02x%02x:]%s", r, g, b, title)
 
@@ -202,7 +202,12 @@ func (menuBar *MenuBar) InputHandler() func(event *tcell.EventKey, setFocus func
 		isAlt := (event.Modifiers() & tcell.ModAlt) != 0
 		if isAlt {
 			for i, menu := range menuBar.menus {
-				if menu.Shortcut != 0 && menu.Shortcut == event.Rune() {
+				var r rune
+				for _, rr := range event.Str() {
+					r = rr
+					break
+				}
+				if menu.Shortcut != 0 && menu.Shortcut == r {
 					menuBar.selectMenuBarItem(i)
 					return
 				}

@@ -1,13 +1,14 @@
 package filelist
 
 import (
+	"dinky/internal/testutil"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -64,7 +65,7 @@ func buildTestTree(t *testing.T) (string, []os.DirEntry) {
 
 func newSimulationScreen(t *testing.T, width, height int) tcell.Screen {
 	t.Helper()
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("simulation screen Init: %v", err)
 	}
@@ -373,7 +374,7 @@ func TestFileListSelectionCallbacks(t *testing.T) {
 		t.Errorf("selected callback fired on selection change: %q", selectedName)
 	}
 
-	fileList.table.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(tview.Primitive) {})
+	fileList.table.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(tview.Primitive) {})
 	if selectedName != wantChanged.Name() {
 		t.Errorf("selected entry = %q, want %q", selectedName, wantChanged.Name())
 	}
@@ -392,7 +393,7 @@ func TestFileListSelectionCallbacks(t *testing.T) {
 	fileList.SetChangedFunc(nil)
 	fileList.SetSelectedFunc(nil)
 	fileList.table.Select(2, 0)
-	fileList.table.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(tview.Primitive) {})
+	fileList.table.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(tview.Primitive) {})
 }
 
 func TestFileListNavigation(t *testing.T) {
@@ -409,7 +410,7 @@ func TestFileListNavigation(t *testing.T) {
 
 	press := func(key tcell.Key, r rune) {
 		t.Helper()
-		fileList.table.InputHandler()(tcell.NewEventKey(key, r, tcell.ModNone), func(tview.Primitive) {})
+		fileList.table.InputHandler()(tcell.NewEventKey(key, string(r), tcell.ModNone), func(tview.Primitive) {})
 	}
 	assertSelection := func(want int) {
 		t.Helper()
@@ -465,7 +466,7 @@ func TestFileListColors(t *testing.T) {
 	fileList.setEntries(entries, dir)
 
 	if got := fileList.table.GetCell(1, 0).Style; func() bool {
-		fg, _, _ := got.Decompose()
+		fg := got.GetForeground()
 		return fg != tcell.ColorRed
 	}() {
 		t.Error("text color was not applied to data cells")
@@ -477,7 +478,7 @@ func TestFileListColors(t *testing.T) {
 		t.Errorf("flex background = %v, want blue", got)
 	}
 	headerStyle := fileList.table.GetCell(0, 0).Style
-	fg, bg, _ := headerStyle.Decompose()
+	fg, bg := headerStyle.GetForeground(), headerStyle.GetBackground()
 	if fg != tcell.ColorYellow || bg != tcell.ColorDarkCyan {
 		t.Errorf("header style = (%v, %v), want yellow on dark cyan", fg, bg)
 	}
@@ -515,7 +516,7 @@ func TestFileListScrollbars(t *testing.T) {
 	}
 
 	fileList.VerticalScrollbar.DownButton.InputHandler()(
-		tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(tview.Primitive) {})
+		tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(tview.Primitive) {})
 	if row, _ := fileList.table.GetOffset(); row <= 0 {
 		t.Errorf("table offset after scrolling down = %d, want > 0", row)
 	}
@@ -524,7 +525,7 @@ func TestFileListScrollbars(t *testing.T) {
 	}
 
 	fileList.VerticalScrollbar.UpButton.InputHandler()(
-		tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(tview.Primitive) {})
+		tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(tview.Primitive) {})
 	if row, _ := fileList.table.GetOffset(); row != 0 {
 		t.Errorf("table offset after scrolling up = %d, want 0", row)
 	}
@@ -562,7 +563,7 @@ func TestFileListSetPathLoadsDirectory(t *testing.T) {
 	dir, _ := buildTestTree(t)
 
 	app := tview.NewApplication()
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	app.SetScreen(screen)
 	screen.SetSize(100, 30)
 

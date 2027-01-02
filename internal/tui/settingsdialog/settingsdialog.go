@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
 )
@@ -22,10 +22,10 @@ const clipboardTabID = "clipboard"
 
 type SettingsDialog struct {
 	*tview.Flex
-	verticalContentsFlex *tview.Flex
-	tabHeader            *tview.TextView
-	closeFunc            func()
-	okFunc               func(settings settingstype.Settings)
+	verticalContentsFlex   *tview.Flex
+	tabHeader              *tview.TextView
+	closeFunc              func()
+	okFunc                 func(settings settingstype.Settings)
 	OkButton               *tview.Button
 	CancelButton           *tview.Button
 	OpenSettingsFileButton *tview.Button
@@ -344,9 +344,9 @@ func main() {
 		Flex:                           topLayout,
 		verticalContentsFlex:           verticalContentsFlex,
 		tabHeader:                      tabHeader,
-		OkButton:               okButton,
-		CancelButton:           cancelButton,
-		OpenSettingsFileButton: settingsFileButton,
+		OkButton:                       okButton,
+		CancelButton:                   cancelButton,
+		OpenSettingsFileButton:         settingsFileButton,
 		ShowLineNumbersCheckbox:        showLineNumbersCheckbox,
 		ShowWhitespaceCheckbox:         showWhitespaceCheckbox,
 		ShowMatchBracketCheckbox:       showMatchBracketCheckbox,
@@ -568,8 +568,10 @@ func numericInputFilter(event *tcell.EventKey) bool {
 		key == tcell.KeyDEL {
 		return true
 	}
-	if event.Rune() >= '0' && event.Rune() <= '9' {
-		return true
+	for _, r := range event.Str() {
+		if r >= '0' && r <= '9' {
+			return true
+		}
 	}
 	return false
 }

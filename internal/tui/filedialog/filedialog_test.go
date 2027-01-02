@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -28,7 +28,7 @@ func TestWorkDirButtonJumpsToCWD(t *testing.T) {
 	fileDialog.DirectoryField.SetText(t.TempDir())
 
 	fileDialog.WorkDirButton.InputHandler()(
-		tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone),
+		tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone),
 		func(tview.Primitive) {},
 	)
 
@@ -47,7 +47,7 @@ func TestAltWJumpsToCWD(t *testing.T) {
 	fileDialog := NewFileDialog(app)
 	fileDialog.DirectoryField.SetText(t.TempDir())
 
-	event := fileDialog.handleShortcuts(tcell.NewEventKey(tcell.KeyRune, 'w', tcell.ModAlt))
+	event := fileDialog.handleShortcuts(tcell.NewEventKey(tcell.KeyRune, "w", tcell.ModAlt))
 	if event != nil {
 		t.Errorf("Alt+W was not consumed")
 	}

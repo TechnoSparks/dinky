@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/sedwards2009/smidgen/micro/buffer"
 )
 
@@ -99,24 +99,24 @@ func TestNumericInputFilter(t *testing.T) {
 		event *tcell.EventKey
 		want  bool
 	}{
-		{tcell.NewEventKey(tcell.KeyRune, '0', tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyRune, '9', tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyRune, 'a', tcell.ModNone), false},
-		{tcell.NewEventKey(tcell.KeyRune, ':', tcell.ModNone), false},
-		{tcell.NewEventKey(tcell.KeyBackspace, 0, tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyDelete, 0, tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyLeft, 0, tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyRight, 0, tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyHome, 0, tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyEnd, 0, tcell.ModNone), true},
-		{tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), false},
+		{tcell.NewEventKey(tcell.KeyRune, "0", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyRune, "9", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyRune, "a", tcell.ModNone), false},
+		{tcell.NewEventKey(tcell.KeyRune, ":", tcell.ModNone), false},
+		{tcell.NewEventKey(tcell.KeyBackspace, "", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyDelete, "", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyLeft, "", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyRight, "", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyHome, "", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyEnd, "", tcell.ModNone), true},
+		{tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), false},
 	}
 
 	for _, tt := range tests {
 		got := numericInputFilter(tt.event)
 		if got != tt.want {
 			t.Errorf("numericInputFilter(key=%v rune=%q) = %v, want %v",
-				tt.event.Key(), tt.event.Rune(), got, tt.want)
+				tt.event.Key(), tt.event.Str(), got, tt.want)
 		}
 	}
 }

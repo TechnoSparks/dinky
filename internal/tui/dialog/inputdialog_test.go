@@ -3,7 +3,7 @@ package dialog
 import (
 	"testing"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
 )
@@ -124,7 +124,7 @@ func TestInputDialogFieldKeyFilter(t *testing.T) {
 	options.OnAccept = func(string, int) {}
 	options.FieldKeyFilter = func(event *tcell.EventKey) bool {
 		filterCalls++
-		return event.Rune() != 'x'
+		return event.Str() != "x"
 	}
 	dialog.Open(options)
 
@@ -137,11 +137,11 @@ func TestInputDialogFieldKeyFilter(t *testing.T) {
 		t.Errorf("rejected key changed field text from %q to %q", before, got)
 	}
 
-	allowed := tcell.NewEventKey(tcell.KeyRune, 'a', tcell.ModNone)
+	allowed := tcell.NewEventKey(tcell.KeyRune, "a", tcell.ModNone)
 	if got := dialog.inputFilter(allowed); got != allowed {
 		t.Error("inputFilter should pass through keys permitted by FieldKeyFilter")
 	}
-	rejected := tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)
+	rejected := tcell.NewEventKey(tcell.KeyRune, "x", tcell.ModNone)
 	if got := dialog.inputFilter(rejected); got != nil {
 		t.Error("inputFilter should swallow keys rejected by FieldKeyFilter")
 	}
@@ -151,7 +151,7 @@ func TestInputDialogFieldKeyFilter(t *testing.T) {
 
 	// With no filter configured, events pass through.
 	dialog.options.FieldKeyFilter = nil
-	event := tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)
+	event := tcell.NewEventKey(tcell.KeyRune, "x", tcell.ModNone)
 	if got := dialog.inputFilter(event); got != event {
 		t.Error("inputFilter should pass events through when no FieldKeyFilter is set")
 	}

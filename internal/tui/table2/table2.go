@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -1064,7 +1064,7 @@ func (t *Table) drawCellColumn(screenWriter TranslateScreenWriter, rows []int, c
 		start, end := printStyle(screenWriter, []byte(cell.Text), 0, rowY, columnWidth, cell.Align, style)
 		printed := end - start
 		if tview.TaggedStringWidth(cell.Text)-printed > 0 && printed > 0 {
-			_, _, style, _ := screenWriter.GetContent(cell.width-1, rowY)
+			_, _, style, _ := getContent(screenWriter, cell.width-1, rowY)
 			printStyle(screenWriter, []byte(string(tview.SemigraphicsHorizontalEllipsis)), cell.width-1, rowY, 1, tview.AlignLeft, style)
 		}
 	}
@@ -1189,10 +1189,10 @@ func (t *Table) getSelectStyleForCell(rowIndex int, columnIndex int) tcell.Style
 		textColor := cell.Color
 		backgroundColor := cell.BackgroundColor
 		if cell.Style != tcell.StyleDefault {
-			textColor, backgroundColor, _ = cell.Style.Decompose()
+			textColor, backgroundColor = cell.Style.GetForeground(), cell.Style.GetBackground()
 		}
-		// _, _, style, _ := screen.GetContent(columnStartX+1, rowY)
-		// fg, bg, _ := style.Decompose()
+		// _, _, style, _ := getContent(screen, columnStartX+1, rowY)
+		// fg, bg := style.GetForeground(), style.GetBackground()
 		selectStyle = tcell.StyleDefault.Background(textColor).Foreground(backgroundColor)
 	}
 	return selectStyle
@@ -1201,7 +1201,7 @@ func (t *Table) getSelectStyleForCell(rowIndex int, columnIndex int) tcell.Style
 func (t *Table) drawRectangleColorScreenWriter(screenWriter ScreenWriter, x int, y int, width int, height int, style tcell.Style) {
 	for row := 0; row < height; row++ {
 		for col := 0; col < width; col++ {
-			primaryRune, comboRune, _, _ := screenWriter.GetContent(x+col, y+row)
+			primaryRune, comboRune, _, _ := getContent(screenWriter, x+col, y+row)
 			screenWriter.SetContent(x+col, y+row, primaryRune, comboRune, style)
 		}
 	}
@@ -1685,7 +1685,7 @@ func (t *Table) InputHandler() func(event *tcell.EventKey, setFocus func(p tview
 
 		switch key {
 		case tcell.KeyRune:
-			switch event.Rune() {
+			switch eventRune(event) {
 			case 'g':
 				t.navigateHome()
 			case 'G':
@@ -1802,7 +1802,7 @@ func printStyle(screen ScreenWriter, text []byte, x, y, maxWidth, align int, sty
 			bytes, width, colorPos, escapePos, tagOffset int
 			foregroundColor, backgroundColor, attributes string
 		)
-		_, originalBackground, _ := style.Decompose()
+		originalBackground := style.GetBackground()
 		iterateString(string(strippedText), func(main rune, comb []rune, textPos, textWidth, screenPos, screenWidth int) bool {
 			// Update color/escape tag offset and style.
 			if colorPos < len(colorIndices) && textPos+tagOffset >= colorIndices[colorPos][0] && textPos+tagOffset < colorIndices[colorPos][1] {
@@ -1864,7 +1864,7 @@ func printStyle(screen ScreenWriter, text []byte, x, y, maxWidth, align int, sty
 				colorPos, escapePos, tagOffset               int
 				foregroundColor, backgroundColor, attributes string
 			)
-			_, originalBackground, _ := style.Decompose()
+			originalBackground := style.GetBackground()
 			for index := range strippedText {
 				// We only need the offset of the left index.
 				if index > leftIndex {
@@ -1923,8 +1923,8 @@ func printStyle(screen ScreenWriter, text []byte, x, y, maxWidth, align int, sty
 
 		// Print the rune sequence.
 		finalX := x + drawnWidth
-		_, _, finalStyle, _ := screen.GetContent(finalX, y)
-		_, background, _ := finalStyle.Decompose()
+		_, _, finalStyle, _ := getContent(screen, finalX, y)
+		background := finalStyle.GetBackground()
 		finalStyle = overlayStyle(background, style, foregroundColor, backgroundColor, attributes)
 		for offset := screenWidth - 1; offset >= 0; offset-- {
 			// To avoid undesired effects, we populate all cells.

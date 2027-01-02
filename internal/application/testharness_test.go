@@ -1,6 +1,7 @@
 package application
 
 import (
+	"dinky/internal/testutil"
 	"testing"
 
 	"dinky/internal/application/settingstype"
@@ -8,7 +9,6 @@ import (
 	"dinky/internal/tui/statusbar"
 	"dinky/internal/tui/tabbar"
 
-	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
 	"github.com/sedwards2009/smidgen/micro/buffer"
@@ -18,7 +18,7 @@ import (
 // backed by a tcell SimulationScreen so tests never touch a real terminal.
 type testHarness struct {
 	t      *testing.T
-	screen tcell.SimulationScreen
+	screen *testutil.SimulationScreen
 }
 
 func newTestHarness(t *testing.T) *testHarness {
@@ -48,7 +48,7 @@ func newTestHarness(t *testing.T) *testHarness {
 	// try to hand the screen (and later nil) back through an internal channel,
 	// which blocks once that channel is full. Tests only draw primitives
 	// directly onto the simulation screen.
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("failed to initialise simulation screen: %v", err)
 	}

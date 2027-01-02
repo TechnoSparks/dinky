@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -63,9 +63,10 @@ func setupLogging() *os.File {
 func numberInputFilter(event *tcell.EventKey) bool {
 	switch event.Key() {
 	case tcell.KeyRune:
-		key := event.Rune()
-		if key >= '0' && key <= '9' || key == '-' || key == '+' {
-			return true
+		for _, key := range event.Str() {
+			if key >= '0' && key <= '9' || key == '-' || key == '+' {
+				return true
+			}
 		}
 	case tcell.KeyBackspace, tcell.KeyDEL, tcell.KeyDelete, tcell.KeyLeft, tcell.KeyRight, tcell.KeyHome, tcell.KeyEnd:
 		return true

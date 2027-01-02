@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/mattn/go-runewidth"
 	"github.com/rivo/tview"
 	"github.com/rivo/uniseg"
@@ -193,7 +193,8 @@ func styleFromTag(fgColor, bgColor, attributes string, tagSubstrings [][]byte) (
 // see styleFromTag(). Reset instructions cause the corresponding part of the
 // default style to be used.
 func overlayStyle(background tcell.Color, defaultStyle tcell.Style, fgColor, bgColor, attributes string) tcell.Style {
-	defFg, defBg, defAttr := defaultStyle.Decompose()
+	defFg, defBg := defaultStyle.GetForeground(), defaultStyle.GetBackground()
+	defAttr := defaultStyle.GetAttributes()
 	style := defaultStyle.Background(background)
 
 	style = style.Foreground(defFg)
@@ -226,7 +227,7 @@ func overlayStyle(background tcell.Color, defaultStyle tcell.Style, fgColor, bgC
 		style = style.Blink(defAttr&tcell.AttrBlink > 0)
 		style = style.Reverse(defAttr&tcell.AttrReverse > 0)
 		style = style.StrikeThrough(defAttr&tcell.AttrStrikeThrough > 0)
-		style = style.Underline(defAttr&tcell.AttrUnderline > 0)
+		style = style.Underline(defaultStyle.HasUnderline())
 	} else if attributes != "" {
 		style = style.Normal()
 		for _, flag := range attributes {
@@ -261,7 +262,7 @@ func SetAttributes(style tcell.Style, attrs tcell.AttrMask) tcell.Style {
 		Blink(attrs&tcell.AttrBlink != 0).
 		Reverse(attrs&tcell.AttrReverse != 0).
 		StrikeThrough(attrs&tcell.AttrStrikeThrough != 0).
-		Underline(attrs&tcell.AttrUnderline != 0)
+		Underline(style.HasUnderline())
 }
 
 // decomposeText returns information about a string which may contain color
@@ -406,10 +407,10 @@ func printWithStyle(screen tcell.Screen, text string, x, y, skipWidth, maxWidth,
 		if width > 0 {
 			finalStyle := state.Style()
 			if maintainBackground {
-				_, backgroundColor, _ := finalStyle.Decompose()
+				backgroundColor := finalStyle.GetBackground()
 				if backgroundColor == tcell.ColorDefault {
-					_, _, existingStyle, _ := screen.GetContent(x, y)
-					_, background, _ := existingStyle.Decompose()
+					_, _, existingStyle, _ := getContent(screen, x, y)
+					background := existingStyle.GetBackground()
 					finalStyle = finalStyle.Background(background)
 				}
 			}
@@ -466,7 +467,7 @@ func PrintStyle(screen ScreenWriter, text []byte, x, y, maxWidth, align int, sty
 			bytes, width, colorPos, escapePos, tagOffset int
 			foregroundColor, backgroundColor, attributes string
 		)
-		_, originalBackground, _ := style.Decompose()
+		originalBackground := style.GetBackground()
 		iterateString(string(strippedText), func(main rune, comb []rune, textPos, textWidth, screenPos, screenWidth int) bool {
 			// Update color/escape tag offset and style.
 			if colorPos < len(colorIndices) && textPos+tagOffset >= colorIndices[colorPos][0] && textPos+tagOffset < colorIndices[colorPos][1] {
@@ -528,7 +529,7 @@ func PrintStyle(screen ScreenWriter, text []byte, x, y, maxWidth, align int, sty
 				colorPos, escapePos, tagOffset               int
 				foregroundColor, backgroundColor, attributes string
 			)
-			_, originalBackground, _ := style.Decompose()
+			originalBackground := style.GetBackground()
 			for index := range strippedText {
 				// We only need the offset of the left index.
 				if index > leftIndex {
@@ -587,8 +588,8 @@ func PrintStyle(screen ScreenWriter, text []byte, x, y, maxWidth, align int, sty
 
 		// Print the rune sequence.
 		finalX := x + drawnWidth
-		_, _, finalStyle, _ := screen.GetContent(finalX, y)
-		_, background, _ := finalStyle.Decompose()
+		_, _, finalStyle, _ := getContent(screen, finalX, y)
+		background := finalStyle.GetBackground()
 		finalStyle = overlayStyle(background, style, foregroundColor, backgroundColor, attributes)
 		for offset := screenWidth - 1; offset >= 0; offset-- {
 			// To avoid undesired effects, we populate all cells.

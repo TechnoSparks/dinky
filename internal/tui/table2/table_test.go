@@ -1,11 +1,12 @@
 package table2
 
 import (
+	"dinky/internal/testutil"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -21,9 +22,9 @@ const (
 	runeTopT       = '┬'
 )
 
-func newTestScreen(t *testing.T, width, height int) tcell.SimulationScreen {
+func newTestScreen(t *testing.T, width, height int) *testutil.SimulationScreen {
 	t.Helper()
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("failed to initialize simulation screen: %v", err)
 	}
@@ -33,7 +34,7 @@ func newTestScreen(t *testing.T, width, height int) tcell.SimulationScreen {
 }
 
 // screenRow returns the runes of one screen row as a string.
-func screenRow(screen tcell.Screen, y, width int) string {
+func screenRow(screen *testutil.SimulationScreen, y, width int) string {
 	var b strings.Builder
 	for x := 0; x < width; x++ {
 		r, _, _, _ := screen.GetContent(x, y)
@@ -42,31 +43,31 @@ func screenRow(screen tcell.Screen, y, width int) string {
 	return b.String()
 }
 
-func styleAt(t *testing.T, screen tcell.Screen, x, y int) tcell.Style {
+func styleAt(t *testing.T, screen *testutil.SimulationScreen, x, y int) tcell.Style {
 	t.Helper()
 	_, _, style, _ := screen.GetContent(x, y)
 	return style
 }
 
-func foregroundAt(t *testing.T, screen tcell.Screen, x, y int) tcell.Color {
+func foregroundAt(t *testing.T, screen *testutil.SimulationScreen, x, y int) tcell.Color {
 	t.Helper()
-	fg, _, _ := styleAt(t, screen, x, y).Decompose()
+	fg := styleAt(t, screen, x, y).GetForeground()
 	return fg
 }
 
-func backgroundAt(t *testing.T, screen tcell.Screen, x, y int) tcell.Color {
+func backgroundAt(t *testing.T, screen *testutil.SimulationScreen, x, y int) tcell.Color {
 	t.Helper()
-	_, bg, _ := styleAt(t, screen, x, y).Decompose()
+	bg := styleAt(t, screen, x, y).GetBackground()
 	return bg
 }
 
-func runeAt(t *testing.T, screen tcell.Screen, x, y int) rune {
+func runeAt(t *testing.T, screen *testutil.SimulationScreen, x, y int) rune {
 	t.Helper()
 	r, _, _, _ := screen.GetContent(x, y)
 	return r
 }
 
-func drawTable(t *testing.T, table *Table, screen tcell.Screen) {
+func drawTable(t *testing.T, table *Table, screen *testutil.SimulationScreen) {
 	t.Helper()
 	x, y, width, height := table.GetRect()
 	if width <= 0 || height <= 0 {
@@ -77,13 +78,13 @@ func drawTable(t *testing.T, table *Table, screen tcell.Screen) {
 
 // sendKey feeds a key event to the table's input handler.
 func sendKey(table *Table, key tcell.Key, r rune) {
-	table.InputHandler()(tcell.NewEventKey(key, r, tcell.ModNone), func(tview.Primitive) {})
+	table.InputHandler()(tcell.NewEventKey(key, string(r), tcell.ModNone), func(tview.Primitive) {})
 }
 
 // sendKeyWithFocus feeds a key event to the table's input handler while
 // recording any focus changes.
 func sendKeyWithFocus(table *Table, key tcell.Key, r rune, focused *tview.Primitive) {
-	table.InputHandler()(tcell.NewEventKey(key, r, tcell.ModNone), func(p tview.Primitive) {
+	table.InputHandler()(tcell.NewEventKey(key, string(r), tcell.ModNone), func(p tview.Primitive) {
 		*focused = p
 	})
 }
@@ -446,7 +447,7 @@ func TestTableCellAccessors(t *testing.T) {
 		t.Error("SetClickedFunc() did not store the handler")
 	}
 	cell.SetSelectedStyle(tcell.StyleDefault.Background(tcell.ColorBlue))
-	if got, _, _ := cell.SelectedStyle.Decompose(); got != tcell.ColorDefault {
+	if got, _, _ := testutil.Decompose(cell.SelectedStyle); got != tcell.ColorDefault {
 		t.Errorf("unexpected selected style: %v", cell.SelectedStyle)
 	}
 
@@ -479,22 +480,22 @@ func TestTableCellColorsAndStyles(t *testing.T) {
 	t.Run("style fields for a new cell", func(t *testing.T) {
 		cell := NewTableCell("x")
 		cell.SetTextColor(tcell.ColorRed)
-		fg, _, _ := cell.Style.Decompose()
+		fg := cell.Style.GetForeground()
 		if fg != tcell.ColorRed {
 			t.Errorf("foreground = %v, want red", fg)
 		}
 		cell.SetBackgroundColor(tcell.ColorBlue)
-		_, bg, _ := cell.Style.Decompose()
+		bg := cell.Style.GetBackground()
 		if bg != tcell.ColorBlue {
 			t.Errorf("background = %v, want blue", bg)
 		}
 		if cell.Transparent {
 			t.Error("SetBackgroundColor() must disable transparency")
 		}
-		cell.SetAttributes(tcell.AttrUnderline)
-		_, _, attrs := cell.Style.Decompose()
-		if attrs&tcell.AttrUnderline == 0 {
-			t.Error("SetAttributes() did not set underline")
+		cell.SetAttributes(tcell.AttrBold)
+		attrs := cell.Style.GetAttributes()
+		if attrs&tcell.AttrBold == 0 {
+			t.Error("SetAttributes() did not set bold")
 		}
 
 		want := tcell.StyleDefault.Foreground(tcell.ColorYellow).Background(tcell.ColorGreen)
@@ -1052,7 +1053,7 @@ func TestDrawCellBackground(t *testing.T) {
 		table.Select(1, 1)
 		screen := newTestScreen(t, 6, 2)
 		table.Draw(screen)
-		fg, bg, _ := styleAt(t, screen, 2, 1).Decompose()
+		fg, bg := styleAt(t, screen, 2, 1).GetForeground(), styleAt(t, screen, 2, 1).GetBackground()
 		if fg != tview.Styles.PrimitiveBackgroundColor || bg != tview.Styles.PrimaryTextColor {
 			t.Errorf("selected style = fg %v bg %v, want swapped colors", fg, bg)
 		}
@@ -1065,7 +1066,7 @@ func TestDrawCellBackground(t *testing.T) {
 		table.Select(1, 1)
 		screen := newTestScreen(t, 6, 2)
 		table.Draw(screen)
-		fg, bg, _ := styleAt(t, screen, 2, 1).Decompose()
+		fg, bg := styleAt(t, screen, 2, 1).GetForeground(), styleAt(t, screen, 2, 1).GetBackground()
 		if fg != tcell.ColorYellow || bg != tcell.ColorMaroon {
 			t.Errorf("selected style = fg %v bg %v, want yellow on maroon", fg, bg)
 		}
@@ -1079,7 +1080,7 @@ func TestDrawCellBackground(t *testing.T) {
 		table.Select(1, 1)
 		screen := newTestScreen(t, 6, 2)
 		table.Draw(screen)
-		fg, bg, _ := styleAt(t, screen, 2, 1).Decompose()
+		fg, bg := styleAt(t, screen, 2, 1).GetForeground(), styleAt(t, screen, 2, 1).GetBackground()
 		if fg != tcell.ColorGreen || bg != tcell.ColorBlue {
 			t.Errorf("selected style = fg %v bg %v, want green on blue", fg, bg)
 		}

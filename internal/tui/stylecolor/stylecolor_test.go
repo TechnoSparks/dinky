@@ -3,7 +3,7 @@ package stylecolor
 import (
 	"testing"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -96,7 +96,7 @@ func TestCheckboxStyles(t *testing.T) {
 			if tc.got != tc.want {
 				t.Errorf("%s style = %v, want %v", tc.name, tc.got, tc.want)
 			}
-			fg, bg, _ := tc.got.Decompose()
+			fg, bg := tc.got.GetForeground(), tc.got.GetBackground()
 			if fg != tc.fg || bg != tc.bg {
 				t.Errorf("%s style colors = %v/%v, want %v/%v", tc.name, fg, bg, tc.fg, tc.bg)
 			}

@@ -1,18 +1,19 @@
 package menu
 
 import (
+	"dinky/internal/testutil"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
-func newTestScreen(t *testing.T, width, height int) tcell.SimulationScreen {
+func newTestScreen(t *testing.T, width, height int) *testutil.SimulationScreen {
 	t.Helper()
 
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("failed to initialize simulation screen: %v", err)
 	}
@@ -21,7 +22,7 @@ func newTestScreen(t *testing.T, width, height int) tcell.SimulationScreen {
 	return screen
 }
 
-func screenRow(screen tcell.SimulationScreen, y int, width int) string {
+func screenRow(screen *testutil.SimulationScreen, y int, width int) string {
 	runes := make([]rune, 0, width)
 	for x := 0; x < width; x++ {
 		mainc, _, _, _ := screen.GetContent(x, y)
@@ -33,12 +34,12 @@ func screenRow(screen tcell.SimulationScreen, y int, width int) string {
 	return string(runes)
 }
 
-func contentAt(screen tcell.SimulationScreen, x, y int) rune {
+func contentAt(screen *testutil.SimulationScreen, x, y int) rune {
 	mainc, _, _, _ := screen.GetContent(x, y)
 	return mainc
 }
 
-func styleAt(screen tcell.SimulationScreen, x, y int) tcell.Style {
+func styleAt(screen *testutil.SimulationScreen, x, y int) tcell.Style {
 	_, _, style, _ := screen.GetContent(x, y)
 	return style
 }
@@ -46,15 +47,15 @@ func styleAt(screen tcell.SimulationScreen, x, y int) tcell.Style {
 func assertStyleColors(t *testing.T, got tcell.Style, want tcell.Style, context string) {
 	t.Helper()
 
-	gotFG, gotBG, _ := got.Decompose()
-	wantFG, wantBG, _ := want.Decompose()
+	gotFG, gotBG, _ := testutil.Decompose(got)
+	wantFG, wantBG, _ := testutil.Decompose(want)
 	if gotFG != wantFG || gotBG != wantBG {
 		t.Errorf("%s: got fg/bg %v/%v, want %v/%v", context, gotFG, gotBG, wantFG, wantBG)
 	}
 }
 
 func keyEvent(key tcell.Key, r rune, mod tcell.ModMask) *tcell.EventKey {
-	return tcell.NewEventKey(key, r, mod)
+	return tcell.NewEventKey(key, string(r), mod)
 }
 
 func TestNewMenuBarDefaults(t *testing.T) {
@@ -69,10 +70,10 @@ func TestNewMenuBarDefaults(t *testing.T) {
 		t.Errorf("selectedPath = %v, want [-1]", menuBar.selectedPath)
 	}
 
-	if fg, bg, attr := menuBar.MenuBarStyle.Decompose(); fg != tcell.NewHexColor(0xf3f3f3) || bg != tcell.NewHexColor(0x007ace) || attr&tcell.AttrBold == 0 {
+	if fg, bg, attr := testutil.Decompose(menuBar.MenuBarStyle); fg != tcell.NewHexColor(0xf3f3f3) || bg != tcell.NewHexColor(0x007ace) || attr&tcell.AttrBold == 0 {
 		t.Errorf("unexpected MenuBarStyle fg/bg/attr: %v/%v/%v", fg, bg, attr)
 	}
-	if _, _, attr := menuBar.MenuSelectedStyle.Decompose(); attr&tcell.AttrReverse == 0 {
+	if attr := menuBar.MenuSelectedStyle.GetAttributes(); attr&tcell.AttrReverse == 0 {
 		t.Error("MenuSelectedStyle should be reversed")
 	}
 	if menuBar.MenuStyle != menuBar.MenuBarStyle {
@@ -441,7 +442,7 @@ func TestDrawMenuBarAndDropdown(t *testing.T) {
 	}
 
 	// The selected first menu uses the reversed menu bar style.
-	fg, bg, _ := menuBar.MenuBarStyle.Decompose()
+	fg, bg := menuBar.MenuBarStyle.GetForeground(), menuBar.MenuBarStyle.GetBackground()
 	selectedStyle := menuBar.MenuBarStyle.Foreground(bg).Background(fg)
 	assertStyleColors(t, styleAt(screen, 1, 0), selectedStyle, "selected menu bar title")
 	assertStyleColors(t, styleAt(screen, 8, 0), menuBar.MenuBarStyle, "unselected menu bar title")

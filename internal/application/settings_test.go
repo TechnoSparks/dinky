@@ -1,6 +1,7 @@
 package application
 
 import (
+	"dinky/internal/testutil"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,7 +11,7 @@ import (
 
 	"dinky/internal/application/settingstype"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
 	"github.com/sedwards2009/smidgen/micro/clipboard"
@@ -269,7 +270,7 @@ func TestSettingsOKAppliesClipboardMode(t *testing.T) {
 	handleSettings()
 	internalIndex := slices.Index(settingstype.ClipboardModes, clipboard.ModeInternal)
 	settingsDialog.ClipboardList.SetCurrentItem(internalIndex)
-	settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+	settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(p tview.Primitive) {})
 
 	if got := clipboard.Mode(); got != clipboard.ModeInternal {
 		t.Errorf("clipboard mode after OK = %q, want %q", got, clipboard.ModeInternal)
@@ -294,7 +295,7 @@ func TestSettingsOKAppliesCopyOnSelect(t *testing.T) {
 
 		handleSettings()
 		settingsDialog.CopyOnSelectCheckbox.SetChecked(copyOnSelect)
-		settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+		settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(p tview.Primitive) {})
 
 		if got := clipboard.CopyOnSelect(); got != copyOnSelect {
 			t.Errorf("copy on select after OK = %v, want %v", got, copyOnSelect)
@@ -323,7 +324,7 @@ func TestSettingsOKAppliesEditorSettingsToOpenBuffers(t *testing.T) {
 	settingsDialog.ShowMatchBracketCheckbox.SetChecked(false)
 	settingsDialog.ShowTrailingWhitespaceCheckbox.SetChecked(true)
 	settingsDialog.EnsureFinalNewlineCheckbox.SetChecked(false)
-	settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+	settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(p tview.Primitive) {})
 
 	if got := fb.buffer.Settings["softwrap"].(bool); !got {
 		t.Error("softwrap was not applied to open buffer")
@@ -365,11 +366,11 @@ func TestLoadEditorColorSchemeAppliesUserColorscheme(t *testing.T) {
 
 	loadEditorColorScheme("mine")
 
-	_, editorBackground, _ := colorscheme.GetColor("default").Decompose()
+	_, editorBackground, _ := testutil.Decompose(colorscheme.GetColor("default"))
 	if editorBackground != wantBackground {
 		t.Errorf("editor background = %v, want %v", editorBackground, wantBackground)
 	}
-	tabForeground, tabBackground, _ := tabBarLine.ActiveTabStyle.Decompose()
+	tabForeground, tabBackground, _ := testutil.Decompose(tabBarLine.ActiveTabStyle)
 	if tabForeground != wantForeground || tabBackground != wantBackground {
 		t.Errorf("active tab = %v on %v, want %v on %v", tabForeground, tabBackground, wantForeground, wantBackground)
 	}
@@ -381,11 +382,11 @@ func TestLoadEditorColorSchemeAppliesUserColorscheme(t *testing.T) {
 func TestLoadEditorColorSchemeUnknownNameFallsBackToMonokai(t *testing.T) {
 	newTestHarness(t)
 	monokai, _ := smidgen.LoadInternalColorscheme("monokai")
-	_, wantBackground, _ := monokai.GetColor("default").Decompose()
+	_, wantBackground, _ := testutil.Decompose(monokai.GetColor("default"))
 
 	loadEditorColorScheme("no-such-scheme")
 
-	if _, got, _ := colorscheme.GetColor("default").Decompose(); got != wantBackground {
+	if _, got, _ := testutil.Decompose(colorscheme.GetColor("default")); got != wantBackground {
 		t.Errorf("editor background = %v, want monokai's %v", got, wantBackground)
 	}
 }
@@ -447,7 +448,7 @@ func TestLoadEditorColorSchemeReturnsWarningForBrokenFile(t *testing.T) {
 
 	// The valid lines of the broken file still apply.
 	loadEditorColorScheme("broken")
-	if _, bg, _ := colorscheme.GetColor("default").Decompose(); bg != tcell.GetColor("#445566") {
+	if bg := colorscheme.GetColor("default").GetBackground(); bg != tcell.GetColor("#445566") {
 		t.Errorf("broken file background = %v, want #445566", bg)
 	}
 }
@@ -473,7 +474,7 @@ func TestSettingsOKShowsColorschemeWarning(t *testing.T) {
 			settings.ColorScheme = tt.scheme
 
 			handleSettings()
-			settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+			settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(p tview.Primitive) {})
 
 			got := strings.Contains(h.statusBarText(), "broken.micro: line 1: not a valid color-link statement")
 			if got != tt.wantWarning {
@@ -501,8 +502,8 @@ func TestLoadEditorColorSchemeWarnsForUnreadableFile(t *testing.T) {
 	}
 	// With no built-in of that name, the editor falls back to monokai.
 	monokai, _ := smidgen.LoadInternalColorscheme("monokai")
-	_, wantBackground, _ := monokai.GetColor("default").Decompose()
-	if _, got, _ := colorscheme.GetColor("default").Decompose(); got != wantBackground {
+	_, wantBackground, _ := testutil.Decompose(monokai.GetColor("default"))
+	if _, got, _ := testutil.Decompose(colorscheme.GetColor("default")); got != wantBackground {
 		t.Errorf("editor background = %v, want monokai's %v", got, wantBackground)
 	}
 }

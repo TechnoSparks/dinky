@@ -14,7 +14,7 @@ import (
 	"dinky/internal/tui/tabbar"
 	"dinky/internal/tui/table2"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/sedwards2009/smidgen/micro/buffer"
 )
 
@@ -46,11 +46,11 @@ func requireNoDialog(t *testing.T) {
 }
 
 func TestFileChangeWakeEvent(t *testing.T) {
-	wake := tcell.NewEventKey(tcell.KeyRune, fileChangeWakeRune, fileChangeWakeModifiers)
+	wake := tcell.NewEventKey(tcell.KeyRune, string(fileChangeWakeRune), fileChangeWakeModifiers)
 	if !isFileChangeWakeEvent(wake) {
 		t.Error("watcher wake event was not recognised")
 	}
-	normal := tcell.NewEventKey(tcell.KeyRune, 'a', tcell.ModNone)
+	normal := tcell.NewEventKey(tcell.KeyRune, "a", tcell.ModNone)
 	if isFileChangeWakeEvent(normal) {
 		t.Error("normal key event was treated as a watcher wake event")
 	}

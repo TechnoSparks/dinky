@@ -9,7 +9,7 @@ import (
 
 	"dinky/internal/application/settingstype"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen/micro/buffer"
 )
@@ -443,7 +443,7 @@ func TestEditorInputCaptureDinkyShortcut(t *testing.T) {
 				t.Fatal("expected one buffer to start")
 			}
 
-			event := tcell.NewEventKey(tc.key, 0, tcell.ModCtrl)
+			event := tcell.NewEventKey(tc.key, "", tcell.ModCtrl)
 			if got := editorInputCapture(event); got != nil {
 				t.Errorf("%s capture returned %v, want nil", tc.name, got)
 			}
@@ -457,7 +457,7 @@ func TestEditorInputCaptureDinkyShortcut(t *testing.T) {
 func TestEditorInputCapturePassesThroughUnboundKeys(t *testing.T) {
 	newTestHarness(t).open("x", "")
 
-	event := tcell.NewEventKey(tcell.KeyRune, 'x', tcell.ModNone)
+	event := tcell.NewEventKey(tcell.KeyRune, "x", tcell.ModNone)
 	if got := editorInputCapture(event); got != event {
 		t.Errorf("unbound rune was not passed through")
 	}
@@ -466,7 +466,7 @@ func TestEditorInputCapturePassesThroughUnboundKeys(t *testing.T) {
 func TestEditorInputCaptureOpensMenu(t *testing.T) {
 	newTestHarness(t).open("x", "")
 
-	event := tcell.NewEventKey(tcell.KeyF12, 0, tcell.ModNone)
+	event := tcell.NewEventKey(tcell.KeyF12, "", tcell.ModNone)
 	if got := editorInputCapture(event); got != nil {
 		t.Errorf("F12 capture returned %v, want nil", got)
 	}

@@ -1,19 +1,20 @@
 package statusbar
 
 import (
+	"dinky/internal/testutil"
 	"strings"
 	"testing"
 
 	"dinky/internal/tui/stylecolor"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
-func newTestScreen(t *testing.T, width, height int) tcell.SimulationScreen {
+func newTestScreen(t *testing.T, width, height int) *testutil.SimulationScreen {
 	t.Helper()
 
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("failed to initialize simulation screen: %v", err)
 	}
@@ -22,7 +23,7 @@ func newTestScreen(t *testing.T, width, height int) tcell.SimulationScreen {
 	return screen
 }
 
-func screenRow(screen tcell.SimulationScreen, y int, width int) string {
+func screenRow(screen *testutil.SimulationScreen, y int, width int) string {
 	runes := make([]rune, 0, width)
 	for x := 0; x < width; x++ {
 		mainc, _, _, _ := screen.GetContent(x, y)
@@ -34,7 +35,7 @@ func screenRow(screen tcell.SimulationScreen, y int, width int) string {
 	return string(runes)
 }
 
-func styleAt(screen tcell.SimulationScreen, x, y int) tcell.Style {
+func styleAt(screen *testutil.SimulationScreen, x, y int) tcell.Style {
 	_, _, style, _ := screen.GetContent(x, y)
 	return style
 }
@@ -42,8 +43,8 @@ func styleAt(screen tcell.SimulationScreen, x, y int) tcell.Style {
 func assertStyleColors(t *testing.T, got tcell.Style, want tcell.Style, context string) {
 	t.Helper()
 
-	gotFG, gotBG, _ := got.Decompose()
-	wantFG, wantBG, _ := want.Decompose()
+	gotFG, gotBG, _ := testutil.Decompose(got)
+	wantFG, wantBG, _ := testutil.Decompose(want)
 	if gotFG != wantFG || gotBG != wantBG {
 		t.Errorf("%s: got fg/bg %v/%v, want %v/%v", context, gotFG, gotBG, wantFG, wantBG)
 	}
@@ -54,7 +55,7 @@ func assertStyleColors(t *testing.T, got tcell.Style, want tcell.Style, context 
 func startTestApplication(t *testing.T) *tview.Application {
 	t.Helper()
 
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	app := tview.NewApplication()
 	app.SetScreen(screen)
 	screen.SetSize(100, 10)
@@ -106,7 +107,7 @@ func TestNewStatusBar(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fg, bg, _ := tt.style.Decompose()
+			fg, bg := tt.style.GetForeground(), tt.style.GetBackground()
 			if fg != tt.wantFG || bg != tt.wantBG {
 				t.Errorf("%s fg/bg = %v/%v, want %v/%v", tt.styleLabel, fg, bg, tt.wantFG, tt.wantBG)
 			}

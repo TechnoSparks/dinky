@@ -5,7 +5,7 @@
 
 package gpm
 
-import "github.com/gdamore/tcell/v2"
+import "github.com/gdamore/tcell/v3"
 
 // Client is an empty stub on non-Linux platforms.
 type Client struct{}

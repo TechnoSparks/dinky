@@ -39,8 +39,8 @@ func LatestRelease(ctx context.Context) (Release, error) {
 
 	transport := &http.Transport{
 		DialContext: (&net.Dialer{
-			Timeout:   10 * time.Second,
-			Resolver:  termuxSafeResolver(),
+			Timeout:  10 * time.Second,
+			Resolver: termuxSafeResolver(),
 		}).DialContext,
 	}
 	if caPath := caBundlePath(); caPath != "" {

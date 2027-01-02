@@ -1,6 +1,7 @@
 package settingsdialog_test
 
 import (
+	"dinky/internal/testutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,7 +11,7 @@ import (
 	"dinky/internal/application/settingstype"
 	"dinky/internal/tui/settingsdialog"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
 	"github.com/sedwards2009/smidgen/micro/clipboard"
@@ -19,9 +20,9 @@ import (
 const screenWidth = 80
 const screenHeight = 24
 
-func newTestDialog(t *testing.T) (*settingsdialog.SettingsDialog, tcell.SimulationScreen) {
+func newTestDialog(t *testing.T) (*settingsdialog.SettingsDialog, *testutil.SimulationScreen) {
 	t.Helper()
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("failed to initialise simulation screen: %v", err)
 	}
@@ -34,20 +35,20 @@ func newTestDialog(t *testing.T) (*settingsdialog.SettingsDialog, tcell.Simulati
 	return sd, screen
 }
 
-func draw(sd *settingsdialog.SettingsDialog, screen tcell.SimulationScreen) {
+func draw(sd *settingsdialog.SettingsDialog, screen *testutil.SimulationScreen) {
 	screen.Clear()
 	sd.SetRect(0, 0, screenWidth, screenHeight)
 	sd.Draw(screen)
 	screen.Show()
 }
 
-func screenRow(screen tcell.SimulationScreen, y int) string {
-	cells, width, _ := screen.GetContents()
+func screenRow(screen *testutil.SimulationScreen, y int) string {
+	width, _ := screen.Size()
 	var sb strings.Builder
 	for x := 0; x < width; x++ {
-		r := ' '
-		if len(cells[y*width+x].Runes) > 0 {
-			r = cells[y*width+x].Runes[0]
+		r, _, _, _ := screen.GetContent(x, y)
+		if r == 0 {
+			r = ' '
 		}
 		sb.WriteRune(r)
 	}
@@ -55,7 +56,7 @@ func screenRow(screen tcell.SimulationScreen, y int) string {
 }
 
 // findText returns the screen column and row where text starts, or -1, -1.
-func findText(screen tcell.SimulationScreen, text string) (int, int) {
+func findText(screen *testutil.SimulationScreen, text string) (int, int) {
 	for y := 0; y < screenHeight; y++ {
 		row := screenRow(screen, y)
 		if i := strings.Index(row, text); i >= 0 {
@@ -65,24 +66,24 @@ func findText(screen tcell.SimulationScreen, text string) (int, int) {
 	return -1, -1
 }
 
-func screenContains(screen tcell.SimulationScreen, text string) bool {
+func screenContains(screen *testutil.SimulationScreen, text string) bool {
 	x, _ := findText(screen, text)
 	return x >= 0
 }
 
-func cellStyle(screen tcell.SimulationScreen, x, y int) tcell.Style {
+func cellStyle(screen *testutil.SimulationScreen, x, y int) tcell.Style {
 	_, _, style, _ := screen.GetContent(x, y)
 	return style
 }
 
-func click(t *testing.T, sd *settingsdialog.SettingsDialog, screen tcell.SimulationScreen, x, y int) {
+func click(t *testing.T, sd *settingsdialog.SettingsDialog, screen *testutil.SimulationScreen, x, y int) {
 	t.Helper()
 	event := tcell.NewEventMouse(x, y, tcell.Button1, tcell.ModNone)
 	sd.MouseHandler()(tview.MouseLeftClick, event, func(p tview.Primitive) {})
 	draw(sd, screen)
 }
 
-func clickText(t *testing.T, sd *settingsdialog.SettingsDialog, screen tcell.SimulationScreen, text string) {
+func clickText(t *testing.T, sd *settingsdialog.SettingsDialog, screen *testutil.SimulationScreen, text string) {
 	t.Helper()
 	x, y := findText(screen, text)
 	if x < 0 {
@@ -91,7 +92,7 @@ func clickText(t *testing.T, sd *settingsdialog.SettingsDialog, screen tcell.Sim
 	click(t, sd, screen, x+1, y)
 }
 
-func assertEditorTab(t *testing.T, screen tcell.SimulationScreen) {
+func assertEditorTab(t *testing.T, screen *testutil.SimulationScreen) {
 	t.Helper()
 	if !screenContains(screen, "Defaults") {
 		t.Error("Editor tab not shown: \"Defaults\" missing")
@@ -101,7 +102,7 @@ func assertEditorTab(t *testing.T, screen tcell.SimulationScreen) {
 	}
 }
 
-func assertThemeTab(t *testing.T, screen tcell.SimulationScreen) {
+func assertThemeTab(t *testing.T, screen *testutil.SimulationScreen) {
 	t.Helper()
 	if !screenContains(screen, "Color Scheme:") {
 		t.Error("Theme tab not shown: \"Color Scheme:\" missing")
@@ -194,7 +195,7 @@ func TestSettingsDialogClipboardSettingRoundTrip(t *testing.T) {
 		sd.SetOkFunc(func(newSettings settingstype.Settings) {
 			got = newSettings
 		})
-		sd.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+		sd.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(p tview.Primitive) {})
 
 		if got.Clipboard != clipboardMode {
 			t.Errorf("OK returned Clipboard = %q, want %q", got.Clipboard, clipboardMode)
@@ -219,7 +220,7 @@ func TestSettingsDialogCopyOnSelectRoundTrip(t *testing.T) {
 		sd.SetOkFunc(func(newSettings settingstype.Settings) {
 			got = newSettings
 		})
-		sd.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+		sd.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(p tview.Primitive) {})
 
 		if got.CopyOnSelect != copyOnSelect {
 			t.Errorf("OK returned CopyOnSelect = %v, want %v", got.CopyOnSelect, copyOnSelect)
@@ -249,7 +250,7 @@ func TestSettingsDialogListsUserColorschemes(t *testing.T) {
 		t.Error("user colorscheme \"my-theme\" missing from the Theme list")
 	}
 	x, y := findText(screen, "package main")
-	if _, bg, _ := cellStyle(screen, x, y).Decompose(); bg != tcell.GetColor("#445566") {
+	if bg := cellStyle(screen, x, y).GetBackground(); bg != tcell.GetColor("#445566") {
 		t.Errorf("preview background = %v, want the user colorscheme's #445566", bg)
 	}
 
@@ -257,7 +258,7 @@ func TestSettingsDialogListsUserColorschemes(t *testing.T) {
 	sd.SetOkFunc(func(newSettings settingstype.Settings) {
 		got = newSettings
 	})
-	sd.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+	sd.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone), func(p tview.Primitive) {})
 	if got.ColorScheme != "my-theme" {
 		t.Errorf("OK returned ColorScheme = %q, want %q", got.ColorScheme, "my-theme")
 	}

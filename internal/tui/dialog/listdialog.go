@@ -4,7 +4,7 @@ import (
 	"dinky/internal/tui/scrollbar"
 	"dinky/internal/tui/table2"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -195,6 +195,9 @@ func (d *ListDialog) inputFilter(event *tcell.EventKey) *tcell.EventKey {
 				return nil
 			}
 		}
+
+	case tcell.KeyBacktab:
+		d.handleTabKey(-1)
 
 	case tcell.KeyTab:
 		if event.Modifiers() == tcell.ModNone {

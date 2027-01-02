@@ -23,7 +23,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/google/renameio/v2"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"

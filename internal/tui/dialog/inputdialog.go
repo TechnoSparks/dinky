@@ -3,7 +3,7 @@ package dialog
 import (
 	"dinky/internal/tui/smidgeninputfield"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
 )
@@ -140,6 +140,9 @@ func (d *InputDialog) inputFilter(event *tcell.EventKey) *tcell.EventKey {
 				return nil
 			}
 		}
+
+	case tcell.KeyBacktab:
+		d.handleTabKey(-1)
 
 	case tcell.KeyTab:
 		if event.Modifiers() == tcell.ModNone {

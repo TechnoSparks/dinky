@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -286,7 +286,7 @@ func startExternalChangeWatcher() func() {
 					return
 				default:
 				}
-				app.QueueEvent(tcell.NewEventKey(tcell.KeyRune, fileChangeWakeRune, fileChangeWakeModifiers))
+				app.QueueEvent(tcell.NewEventKey(tcell.KeyRune, string(fileChangeWakeRune), fileChangeWakeModifiers))
 			}
 		}
 	}()
@@ -298,6 +298,6 @@ func startExternalChangeWatcher() func() {
 
 func isFileChangeWakeEvent(event *tcell.EventKey) bool {
 	return event.Key() == tcell.KeyRune &&
-		event.Rune() == fileChangeWakeRune &&
+		event.Str() == string(fileChangeWakeRune) &&
 		event.Modifiers() == fileChangeWakeModifiers
 }

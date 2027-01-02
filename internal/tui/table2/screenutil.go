@@ -1,12 +1,27 @@
 package table2
 
-import "github.com/gdamore/tcell/v2"
+import "github.com/gdamore/tcell/v3"
 
 type ScreenWriter interface {
-	GetContent(x, y int) (primary rune, combining []rune, style tcell.Style, width int)
+	Get(x, y int) (str string, style tcell.Style, width int)
 	SetContent(x int, y int, primary rune, combining []rune, style tcell.Style)
 	Size() (width, height int)
 	Fill(rune, tcell.Style)
+}
+
+type contentGetter interface {
+	Get(x, y int) (str string, style tcell.Style, width int)
+}
+
+// getContent returns the cell at (x, y) split into its primary rune,
+// combining runes, style and width.
+func getContent(g contentGetter, x, y int) (primary rune, combining []rune, style tcell.Style, width int) {
+	str, style, width := g.Get(x, y)
+	runes := []rune(str)
+	if len(runes) == 0 {
+		return 0, nil, style, width
+	}
+	return runes[0], runes[1:], style, width
 }
 
 type TranslateScreenWriter interface {
@@ -25,8 +40,8 @@ func NewTranslateScreenWriterAdapter(screen tcell.Screen) *TranslateScreenWriter
 	return &TranslateScreenWriterAdapter{screen: screen}
 }
 
-func (a *TranslateScreenWriterAdapter) GetContent(x, y int) (primary rune, combining []rune, style tcell.Style, width int) {
-	return a.screen.GetContent(x, y)
+func (a *TranslateScreenWriterAdapter) Get(x, y int) (str string, style tcell.Style, width int) {
+	return a.screen.Get(x, y)
 }
 
 func (a *TranslateScreenWriterAdapter) SetContent(x int, y int, primary rune, combining []rune, style tcell.Style) {
@@ -86,8 +101,8 @@ func NewClippingScreenWriter(w ScreenWriter, x, y, width, height int) *ClippingS
 	}
 }
 
-func (c *ClippingScreenWriter) GetContent(x, y int) (primary rune, combining []rune, style tcell.Style, width int) {
-	return c.writer.GetContent(c.x+x+c.tx, c.y+y+c.ty)
+func (c *ClippingScreenWriter) Get(x, y int) (str string, style tcell.Style, width int) {
+	return c.writer.Get(c.x+x+c.tx, c.y+y+c.ty)
 }
 
 func (c *ClippingScreenWriter) SetContent(x int, y int, primary rune, combining []rune, style tcell.Style) {
@@ -139,4 +154,11 @@ func (c *ClippingScreenWriter) NewTranslate(tx int, ty int) TranslateScreenWrite
 		ty:     ty + c.ty,
 	}
 	return r
+}
+
+func eventRune(event *tcell.EventKey) rune {
+	for _, r := range event.Str() {
+		return r
+	}
+	return 0
 }

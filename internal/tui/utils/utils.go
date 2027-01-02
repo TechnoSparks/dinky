@@ -1,6 +1,6 @@
 package utils
 
-import "github.com/gdamore/tcell/v2"
+import "github.com/gdamore/tcell/v3"
 
 func DrawText(screen tcell.Screen, x int, y int, text string, style tcell.Style) {
 	for _, r := range text {
@@ -33,8 +33,15 @@ func DrawHorizontalLine(screen tcell.Screen, x int, y int, width int, style tcel
 }
 
 func DimCell(screen tcell.Screen, x int, y int) {
-	cellRune, cellRunes, style, _ := screen.GetContent(x, y)
-	fg, bg, _ := style.Decompose()
+	str, style, _ := screen.Get(x, y)
+	runes := []rune(str)
+	var cellRune rune
+	var cellRunes []rune
+	if len(runes) > 0 {
+		cellRune = runes[0]
+		cellRunes = runes[1:]
+	}
+	fg, bg := style.GetForeground(), style.GetBackground()
 
 	fgR, fgG, fgB := fg.TrueColor().RGB()
 	fg = tcell.NewRGBColor(fgR/2, fgG/2, fgB/2)

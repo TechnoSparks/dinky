@@ -23,7 +23,7 @@ import (
 
 	"runtime/debug"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/google/uuid"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
@@ -105,7 +105,7 @@ func loadEditorColorScheme(colorSchemeName string) string {
 	}
 
 	defaultStyle := colorscheme.GetColor("default")
-	fg, bg, _ := defaultStyle.Decompose()
+	fg, bg := defaultStyle.GetForeground(), defaultStyle.GetBackground()
 
 	for _, fileBuffer := range fileBuffers {
 		fileBuffer.editor.SetColorscheme(colorscheme)
@@ -170,7 +170,7 @@ func newFileWithDiskState(contents string, filename string, state diskFileState)
 	hScrollbar.SetHorizontal(true)
 	style.StyleScrollbar(hScrollbar)
 	hScrollbar.SetThin(true)
-	_, editorBg, _ := colorscheme.GetColor("default").Decompose()
+	editorBg := colorscheme.GetColor("default").GetBackground()
 	hScrollbar.Track.SetBackgroundColor(editorBg)
 	editorVFlex.AddItem(hScrollbar, 1, 0, false)
 
@@ -498,7 +498,12 @@ func isBufferCRLF(buffer *buffer.Buffer) bool {
 func editorInputCapture(event *tcell.EventKey) *tcell.EventKey {
 	for keyDesc, action := range dinkyKeyBindings {
 		if event.Key() == keyDesc.KeyCode {
-			if event.Key() == tcell.KeyRune && keyDesc.R != event.Rune() {
+			var eventR rune
+			for _, r := range event.Str() {
+				eventR = r
+				break
+			}
+			if event.Key() == tcell.KeyRune && keyDesc.R != eventR {
 				continue
 			}
 
@@ -701,7 +706,7 @@ func Main() {
 	app.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		// Disable Ctrl-C quitting the app
 		if event.Key() == tcell.KeyCtrlC {
-			return tcell.NewEventKey(tcell.KeyCtrlC, event.Rune(), event.Modifiers())
+			return tcell.NewEventKey(tcell.KeyCtrlC, event.Str(), event.Modifiers())
 		}
 		if isFileChangeWakeEvent(event) {
 			checkForExternalFileChanges()
@@ -870,7 +875,14 @@ func Main() {
 			if mouseX >= w || mouseY >= h {
 				return
 			}
-			mainc, combc, _, _ := screen.GetContent(mouseX, mouseY)
+			str, _, _ := screen.Get(mouseX, mouseY)
+			runes := []rune(str)
+			var mainc rune
+			var combc []rune
+			if len(runes) > 0 {
+				mainc = runes[0]
+				combc = runes[1:]
+			}
 			screen.SetContent(mouseX, mouseY, mainc, combc, tcell.StyleDefault.Background(tcell.ColorYellow).Foreground(tcell.ColorBlack))
 		})
 	}

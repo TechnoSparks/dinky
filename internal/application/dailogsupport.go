@@ -4,7 +4,7 @@ import (
 	"dinky/internal/tui/dialog"
 	"dinky/internal/tui/style"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
@@ -68,8 +68,10 @@ func numericInputFilter(event *tcell.EventKey) bool {
 		key == tcell.KeyDEL {
 		return true
 	}
-	if event.Rune() >= '0' && event.Rune() <= '9' {
-		return true
+	for _, r := range event.Str() {
+		if r >= '0' && r <= '9' {
+			return true
+		}
 	}
 	return false
 }

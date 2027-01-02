@@ -1,14 +1,15 @@
 package utils
 
 import (
+	"dinky/internal/testutil"
 	"testing"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 )
 
-func newScreen(t *testing.T, w, h int) tcell.SimulationScreen {
+func newScreen(t *testing.T, w, h int) *testutil.SimulationScreen {
 	t.Helper()
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func TestDimCell(t *testing.T) {
 	if mainc != 'X' {
 		t.Errorf("rune changed to %q", mainc)
 	}
-	fg, bg, _ := gotStyle.Decompose()
+	fg, bg := gotStyle.GetForeground(), gotStyle.GetBackground()
 	fgR, fgG, fgB := fg.TrueColor().RGB()
 	bgR, bgG, bgB := bg.TrueColor().RGB()
 	if fgR != 100 || fgG != 50 || fgB != 25 {
@@ -120,7 +121,7 @@ func TestDrawDimHorizontalLine(t *testing.T) {
 		if mainc != 'a' {
 			t.Errorf("rune %d changed to %q", i, mainc)
 		}
-		fg, _, _ := gotStyle.Decompose()
+		fg := gotStyle.GetForeground()
 		r, _, _ := fg.TrueColor().RGB()
 		if r != 100 {
 			t.Errorf("cell %d not dimmed: r=%d", i, r)
@@ -140,7 +141,7 @@ func TestDrawDimVerticalLine(t *testing.T) {
 		if mainc != 'b' {
 			t.Errorf("rune %d changed to %q", i, mainc)
 		}
-		fg, _, _ := gotStyle.Decompose()
+		fg := gotStyle.GetForeground()
 		r, _, _ := fg.TrueColor().RGB()
 		if r != 100 {
 			t.Errorf("cell %d not dimmed: r=%d", i, r)

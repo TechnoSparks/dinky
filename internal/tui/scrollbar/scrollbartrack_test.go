@@ -1,15 +1,16 @@
 package scrollbar
 
 import (
+	"dinky/internal/testutil"
 	"testing"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 )
 
-func newScrollbarScreen(t *testing.T, width, height int) tcell.SimulationScreen {
+func newScrollbarScreen(t *testing.T, width, height int) *testutil.SimulationScreen {
 	t.Helper()
-	screen := tcell.NewSimulationScreen("UTF-8")
+	screen := testutil.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatalf("Init simulation screen: %v", err)
 	}
@@ -18,13 +19,13 @@ func newScrollbarScreen(t *testing.T, width, height int) tcell.SimulationScreen 
 	return screen
 }
 
-func assertScrollbarCell(t *testing.T, screen tcell.Screen, x, y int, wantRune rune, wantFg, wantBg tcell.Color, wantReverse bool) {
+func assertScrollbarCell(t *testing.T, screen *testutil.SimulationScreen, x, y int, wantRune rune, wantFg, wantBg tcell.Color, wantReverse bool) {
 	t.Helper()
 	got, _, style, _ := screen.GetContent(x, y)
 	if got != wantRune {
 		t.Errorf("cell (%d,%d) rune = %q, want %q", x, y, got, wantRune)
 	}
-	fg, bg, attr := style.Decompose()
+	fg, bg, attr := testutil.Decompose(style)
 	if fg != wantFg {
 		t.Errorf("cell (%d,%d) foreground = %v, want %v", x, y, fg, wantFg)
 	}
@@ -571,7 +572,7 @@ func TestScrollbarButtonsChangePosition(t *testing.T) {
 	sb := NewScrollbar()
 	var got []int
 	sb.SetChangedFunc(func(position int) { got = append(got, position) })
-	enter := tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone)
+	enter := tcell.NewEventKey(tcell.KeyEnter, "", tcell.ModNone)
 	setFocus := func(tview.Primitive) {}
 
 	sb.DownButton.InputHandler()(enter, setFocus)

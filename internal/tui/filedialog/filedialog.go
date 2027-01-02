@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/gdamore/tcell/v2"
+	"github.com/gdamore/tcell/v3"
 	"github.com/rivo/tview"
 	"github.com/sedwards2009/smidgen"
 )
@@ -188,7 +188,12 @@ func (fileDialog *FileDialog) handleWorkDirButtonClick() {
 func (fileDialog *FileDialog) handleShortcuts(event *tcell.EventKey) *tcell.EventKey {
 	isAlt := event.Modifiers()&tcell.ModAlt != 0
 	if isAlt {
-		switch event.Rune() {
+		var r rune
+		for _, rr := range event.Str() {
+			r = rr
+			break
+		}
+		switch r {
 		case 'f', 'F':
 			fileDialog.app.SetFocus(fileDialog.FilenameField)
 			return nil
