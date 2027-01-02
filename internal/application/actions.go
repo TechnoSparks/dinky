@@ -532,8 +532,8 @@ func handleAbout() tview.Primitive {
 		"Version: "+getDinkyVersion()+"\n"+
 		"Version time: "+getDinkyVersionTime()+"\n"+
 		"Website: https://github.com/TechnoSparks/dinky\n"+
-		"(c) 2025-2026 Simon Edwards\n"+
-		"(c) 2026 Shahmi Saidi (TechnoSparks)",
+		"(c) 2025-2027 Simon Edwards\n"+
+		"(c) 2027 Shahmi Saidi (TechnoSparks)",
 		nil)
 }
 

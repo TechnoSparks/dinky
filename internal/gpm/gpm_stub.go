@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Robin <robin413@protonmail.com>
+// Copyright (c) 2027 Robin <robin413@protonmail.com>
 // SPDX-License-Identifier: MIT
 
 //go:build !linux
