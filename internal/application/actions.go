@@ -12,6 +12,7 @@ import (
 	"dinky/internal/updater"
 	"dinky/internal/utility"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/url"
 	"os"
@@ -215,7 +216,9 @@ func handleOpenFile() tview.Primitive {
 		if !accepted {
 			return
 		}
-		loadFile(filePath)
+		if msg := loadFile(filePath); msg != "" {
+			ShowOkDialog("Error loading file", msg, nil)
+		}
 	})
 }
 
@@ -282,6 +285,9 @@ func writeFileWithDiskState(filename string, buf *buffer.Buffer) (ok bool, messa
 
 func handleSaveFile() tview.Primitive {
 	fileBuffer := getFileBufferByID(fileBufferID)
+	if fileBuffer == nil {
+		return nil
+	}
 	if fileBuffer.filename == "" {
 		return handleSaveFileAs()
 	}
@@ -298,17 +304,88 @@ func handleSaveFile() tview.Primitive {
 
 func writeCurrentFileBuffer() {
 	fileBuffer := getFileBufferByID(fileBufferID)
-	ok, message, state := writeFileWithDiskState(fileBuffer.filename, fileBuffer.buffer)
+	if fileBuffer == nil {
+		return
+	}
+	writeFileBufferTo(fileBuffer, fileBuffer.filename, nil)
+}
+
+func writeFileBufferTo(fileBuffer *FileBuffer, filename string, onSaved func(string)) {
+	ok, message, state := writeFileWithDiskState(filename, fileBuffer.buffer)
 	if ok {
 		fileBuffer.buffer.ClearModified()
 		if !state.exists {
-			state = diskStateFromContents(fileBuffer.filename, bufferToBytes(fileBuffer.buffer))
+			state = diskStateFromContents(filename, bufferToBytes(fileBuffer.buffer))
 		}
 		fileBuffer.setDiskSynced(state)
+		if onSaved != nil {
+			onSaved(filename)
+		}
 		statusBar.ShowMessage(message)
-	} else {
-		statusBar.ShowError(message)
+		return
 	}
+
+	dir := filepath.Dir(filename)
+	if _, err := os.Stat(dir); err != nil && os.IsNotExist(err) {
+		showMissingDirectorySaveDialog(fileBuffer, filename, dir, onSaved)
+		return
+	}
+	ShowOkDialog("Error Saving File", message, nil)
+}
+
+func showMissingDirectorySaveDialog(fileBuffer *FileBuffer, filename string, dir string, onSaved func(string)) {
+	ShowMessageDialog("Error Saving File",
+		fmt.Sprintf("Directory '%s' does not exist.\n\nCreate it and save?", dir),
+		[]string{"Create Directory", "Cancel"},
+		func() {
+			CloseMessageDialog()
+		},
+		func(button string, index int) {
+			CloseMessageDialog()
+			if index != 0 {
+				return
+			}
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				ShowOkDialog("Error Saving File", "Error creating directory: "+err.Error(), nil)
+				return
+			}
+			retryFileSave(fileBuffer, filename, onSaved)
+		})
+}
+
+func retryFileSave(fileBuffer *FileBuffer, filename string, onSaved func(string)) {
+	if filename == fileBuffer.filename {
+		// Re-run the normal save checks: another process may have created or
+		// changed the file while the dialog was open.
+		fileBuffer.updateDiskStatus()
+		if fileBuffer.diskDiverged || fileBuffer.diskDeleted {
+			showSaveConflictDialog(fileBuffer)
+			return
+		}
+		writeFileBufferTo(fileBuffer, filename, onSaved)
+		return
+	}
+	if info, err := os.Stat(filename); err == nil && !info.IsDir() {
+		showSaveAsTargetExistsDialog(fileBuffer, filename, onSaved)
+		return
+	}
+	writeFileBufferTo(fileBuffer, filename, onSaved)
+}
+
+func showSaveAsTargetExistsDialog(fileBuffer *FileBuffer, filename string, onSaved func(string)) {
+	ShowMessageDialog("File created on disk",
+		fmt.Sprintf("%s was created on disk while saving.\n\nOverwrite it with your buffer?", filepath.Base(filename)),
+		[]string{"Overwrite", "Cancel"},
+		func() {
+			CloseMessageDialog()
+		},
+		func(button string, index int) {
+			CloseMessageDialog()
+			if index == 0 {
+				writeFileBufferTo(fileBuffer, filename, onSaved)
+			}
+		})
+	messageDialog.FocusButton(1)
 }
 
 func handleSaveFileAs() tview.Primitive {
@@ -319,10 +396,10 @@ func handleSaveFileAs() tview.Primitive {
 			if !accepted {
 				return
 			}
-			fileBuffer.filename = filePath
-			fileBuffer.setDiskSynced(diskFileState{})
-			tabBarLine.SetTabTitle(fileBufferID, filepath.Base(fileBuffer.filename))
-			writeCurrentFileBuffer()
+			writeFileBufferTo(fileBuffer, filePath, func(savedPath string) {
+				fileBuffer.filename = savedPath
+				tabBarLine.SetTabTitle(fileBuffer.uuid, filepath.Base(savedPath))
+			})
 		})
 }
 

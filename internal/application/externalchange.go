@@ -231,7 +231,7 @@ func showSaveConflictDialog(fb *FileBuffer) {
 			func(button string, index int) {
 				CloseMessageDialog()
 				if index == 0 {
-					writeCurrentFileBuffer()
+					writeFileBufferTo(fb, fb.filename, nil)
 				}
 			})
 		messageDialog.FocusButton(1)
@@ -261,7 +261,7 @@ func showSaveConflictDialog(fb *FileBuffer) {
 				}
 				statusBar.ShowMessage("Reloaded " + name)
 			case 1:
-				writeCurrentFileBuffer()
+				writeFileBufferTo(fb, fb.filename, nil)
 			}
 		})
 	// Default to the non-destructive choice.

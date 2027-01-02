@@ -11,6 +11,7 @@ import (
 	"dinky/internal/tui/statusbar"
 	"dinky/internal/tui/style"
 	"dinky/internal/tui/tabbar"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -326,7 +327,18 @@ func syncFindbarReplaceTextHistory(history []string, originalFindbar *findbar.Fi
 func loadFile(filename string) string {
 	contents, state, err := readDiskFile(filename)
 	if err != nil {
-		newFile("", filename)
+		if errors.Is(err, os.ErrNotExist) {
+			newFile("", filename)
+			if statusBar != nil {
+				dir := filepath.Dir(filename)
+				if info, statErr := os.Stat(dir); statErr != nil || !info.IsDir() {
+					statusBar.ShowWarning(fmt.Sprintf("Directory '%s' does not exist", dir))
+				} else {
+					statusBar.ShowMessage("New file")
+				}
+			}
+			return ""
+		}
 		return fmt.Sprintf("Failed to read file '%s':\n%v", filename, err)
 	}
 	newFileWithDiskState(string(contents), filename, state)

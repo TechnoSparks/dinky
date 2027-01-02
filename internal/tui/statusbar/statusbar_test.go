@@ -114,7 +114,7 @@ func TestNewStatusBar(t *testing.T) {
 	}
 }
 
-func TestShowMessageWarningErrorPrecedenceAndStyles(t *testing.T) {
+func TestShowMessageWarningErrorLatestWinsAndStyles(t *testing.T) {
 	app := startTestApplication(t)
 	statusBar := NewStatusBar(app)
 	statusBar.SetRect(0, 0, 100, 1)
@@ -127,8 +127,8 @@ func TestShowMessageWarningErrorPrecedenceAndStyles(t *testing.T) {
 	}
 
 	statusBar.ShowMessage("saved")
-	if statusBar.message != "saved" {
-		t.Errorf("ShowMessage did not store the message: %q", statusBar.message)
+	if statusBar.transientMessage != "saved" {
+		t.Errorf("ShowMessage did not store the message: %q", statusBar.transientMessage)
 	}
 	row := drawAndRead()
 	if !strings.Contains(row, "saved") {
@@ -137,8 +137,8 @@ func TestShowMessageWarningErrorPrecedenceAndStyles(t *testing.T) {
 	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.MessageStyle, "message style")
 
 	statusBar.ShowWarning("careful")
-	if statusBar.warningMessage != "careful" {
-		t.Errorf("ShowWarning did not store the warning: %q", statusBar.warningMessage)
+	if statusBar.transientMessage != "careful" {
+		t.Errorf("ShowWarning did not store the warning: %q", statusBar.transientMessage)
 	}
 	row = drawAndRead()
 	if !strings.Contains(row, "careful") {
@@ -150,36 +150,28 @@ func TestShowMessageWarningErrorPrecedenceAndStyles(t *testing.T) {
 	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.WarningStyle, "warning style")
 
 	statusBar.ShowError("boom")
-	if statusBar.errorMessage != "boom" {
-		t.Errorf("ShowError did not store the error: %q", statusBar.errorMessage)
+	if statusBar.transientMessage != "boom" {
+		t.Errorf("ShowError did not store the error: %q", statusBar.transientMessage)
 	}
 	row = drawAndRead()
 	if !strings.Contains(row, "boom") {
 		t.Errorf("error row %q does not contain error text", row)
 	}
 	if strings.Contains(row, "careful") || strings.Contains(row, "saved") {
-		t.Errorf("error row %q still contains lower-priority text", row)
+		t.Errorf("error row %q still contains older text", row)
 	}
 	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.ErrorStyle, "error style")
 
-	// Without an error the warning wins over the message.
-	statusBar.errorMessage = ""
+	// A new info message replaces the old error.
+	statusBar.ShowMessage("saved again")
 	row = drawAndRead()
-	if !strings.Contains(row, "careful") || strings.Contains(row, "saved") {
-		t.Errorf("warning should take precedence over message, row = %q", row)
+	if !strings.Contains(row, "saved again") || strings.Contains(row, "boom") {
+		t.Errorf("message row %q should replace the error", row)
 	}
-	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.WarningStyle, "warning style after clearing error")
+	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.MessageStyle, "message style after error")
 
-	// Without warning or error the message is shown.
-	statusBar.warningMessage = ""
-	row = drawAndRead()
-	if !strings.Contains(row, "saved") {
-		t.Errorf("message should be shown when warning is cleared, row = %q", row)
-	}
-	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.MessageStyle, "message style after clearing warning")
-
-	// Clearing the message returns to the normal style.
-	statusBar.message = ""
+	// Clearing the transient message returns to the normal style.
+	statusBar.transientMessage = ""
 	statusBar.Filename = "file.txt"
 	row = drawAndRead()
 	if !strings.Contains(row, "file.txt") {
@@ -338,7 +330,8 @@ func TestDrawTemporaryMessageOverridesDiskBadge(t *testing.T) {
 	statusBar.SetRect(0, 0, 100, 1)
 	statusBar.Filename = "file.md"
 	statusBar.DiskDiverged = true
-	statusBar.message = "Find: match"
+	statusBar.transientMessage = "Find: match"
+	statusBar.transientStyle = statusBar.MessageStyle
 
 	statusBar.Draw(screen)
 
@@ -349,7 +342,7 @@ func TestDrawTemporaryMessageOverridesDiskBadge(t *testing.T) {
 	assertStyleColors(t, styleAt(screen, 0, 0), statusBar.MessageStyle, "temporary message")
 
 	// When the message clears, the localized badge returns.
-	statusBar.message = ""
+	statusBar.transientMessage = ""
 	screen = newTestScreen(t, 100, 1)
 	statusBar.Draw(screen)
 	row = screenRow(screen, 0, 100)

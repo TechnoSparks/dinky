@@ -19,24 +19,24 @@ const (
 
 type StatusBar struct {
 	*tview.Box
-	app             *tview.Application
-	Style           tcell.Style
-	MessageStyle    tcell.Style
-	ErrorStyle      tcell.Style
-	WarningStyle    tcell.Style
-	Filename        string
-	IsModified      bool
-	DiskDiverged    bool
-	DiskDeleted     bool
-	Line            int
-	Col             int
-	LineEndings     string
-	TabSize         int
-	message         string
-	errorMessage    string
-	warningMessage  string
-	IsOverwriteMode bool
-	UpdateHook      func(statusBar *StatusBar) // Hook for updating the status bar
+	app              *tview.Application
+	Style            tcell.Style
+	MessageStyle     tcell.Style
+	ErrorStyle       tcell.Style
+	WarningStyle     tcell.Style
+	Filename         string
+	IsModified       bool
+	DiskDiverged     bool
+	DiskDeleted      bool
+	Line             int
+	Col              int
+	LineEndings      string
+	TabSize          int
+	transientMessage string
+	transientStyle   tcell.Style
+	messageSeq       uint64
+	IsOverwriteMode  bool
+	UpdateHook       func(statusBar *StatusBar) // Hook for updating the status bar
 }
 
 func NewStatusBar(app *tview.Application) *StatusBar {
@@ -54,26 +54,32 @@ func NewStatusBar(app *tview.Application) *StatusBar {
 }
 
 func (statusBar *StatusBar) ShowMessage(message string) {
-	statusBar.message = message
-	statusBar.scheduleMessageReset(MESSAGE_TIMEOUT)
+	statusBar.showTransientMessage(message, statusBar.MessageStyle, MESSAGE_TIMEOUT)
 }
 
 func (statusBar *StatusBar) ShowWarning(message string) {
-	statusBar.warningMessage = message
-	statusBar.scheduleMessageReset(MESSAGE_TIMEOUT)
+	statusBar.showTransientMessage(message, statusBar.WarningStyle, MESSAGE_TIMEOUT)
 }
 
 func (statusBar *StatusBar) ShowError(errorMessage string) {
-	statusBar.errorMessage = errorMessage
-	statusBar.scheduleMessageReset(ERROR_TIMEOUT)
+	statusBar.showTransientMessage(errorMessage, statusBar.ErrorStyle, ERROR_TIMEOUT)
+}
+
+func (statusBar *StatusBar) showTransientMessage(message string, style tcell.Style, timeout time.Duration) {
+	statusBar.transientMessage = message
+	statusBar.transientStyle = style
+	statusBar.scheduleMessageReset(timeout)
 }
 
 func (statusBar *StatusBar) scheduleMessageReset(timeOut time.Duration) {
+	statusBar.messageSeq++
+	seq := statusBar.messageSeq
 	time.AfterFunc(timeOut, func() {
 		statusBar.app.QueueUpdateDraw(func() {
-			statusBar.message = ""
-			statusBar.warningMessage = ""
-			statusBar.errorMessage = ""
+			if statusBar.messageSeq != seq {
+				return
+			}
+			statusBar.transientMessage = ""
 		})
 	})
 }
@@ -94,18 +100,9 @@ func (statusBar *StatusBar) Draw(screen tcell.Screen) {
 	}
 
 	// Ephemeral messages take over the whole left portion and its style.
-	temporaryMessage := ""
-	if statusBar.message != "" {
-		temporaryMessage = statusBar.message
-		style = statusBar.MessageStyle
-	}
-	if statusBar.warningMessage != "" {
-		temporaryMessage = statusBar.warningMessage
-		style = statusBar.WarningStyle
-	}
-	if statusBar.errorMessage != "" {
-		temporaryMessage = statusBar.errorMessage
-		style = statusBar.ErrorStyle
+	temporaryMessage := statusBar.transientMessage
+	if temporaryMessage != "" {
+		style = statusBar.transientStyle
 	}
 
 	overwrite := "    "
