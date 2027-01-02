@@ -125,6 +125,7 @@ func initKeyBindings() {
 
 	dinkyKeyToActionMapping = map[string]string{
 		"Ctrl-n":     ACTION_NEW,
+		"Ctrl-t":     ACTION_NEW,
 		"Ctrl-w":     ACTION_CLOSE_FILE,
 		"Ctrl-o":     ACTION_OPEN_FILE,
 		"Ctrl-s":     ACTION_SAVE_FILE,
@@ -170,6 +171,8 @@ func initKeyBindings() {
 		}
 		actionToKeyMapping[action] = key
 	}
+	// Keep the displayed menu shortcut stable when an action has multiple bindings.
+	actionToKeyMapping[ACTION_NEW] = "Ctrl-n"
 
 	dinkyKeyBindings = make(map[smidgen.KeyDesc]string)
 	for key, action := range dinkyKeyToActionMapping {

@@ -746,6 +746,9 @@ func Main() {
 			}
 		}
 	}
+	tabBarLine.OnNewTab = func() {
+		handleNewFile()
+	}
 
 	colorschemeProblem := loadEditorColorScheme(settings.ColorScheme)
 	mainUiFlex.AddItem(tabBarLine, 1, 0, false)

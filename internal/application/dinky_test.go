@@ -428,18 +428,29 @@ func TestSyncStatusBarWithNoCurrentBuffer(t *testing.T) {
 }
 
 func TestEditorInputCaptureDinkyShortcut(t *testing.T) {
-	h := newTestHarness(t)
-	h.open("x", "")
-	if len(fileBuffers) != 1 {
-		t.Fatal("expected one buffer to start")
+	tests := []struct {
+		name string
+		key  tcell.Key
+	}{
+		{"Ctrl-N", tcell.KeyCtrlN},
+		{"Ctrl-T", tcell.KeyCtrlT},
 	}
 
-	event := tcell.NewEventKey(tcell.KeyCtrlN, 0, tcell.ModCtrl)
-	if got := editorInputCapture(event); got != nil {
-		t.Errorf("Ctrl-N capture returned %v, want nil", got)
-	}
-	if len(fileBuffers) != 2 {
-		t.Errorf("Ctrl-N created %d buffers, want 2", len(fileBuffers))
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			newTestHarness(t).open("x", "")
+			if len(fileBuffers) != 1 {
+				t.Fatal("expected one buffer to start")
+			}
+
+			event := tcell.NewEventKey(tc.key, 0, tcell.ModCtrl)
+			if got := editorInputCapture(event); got != nil {
+				t.Errorf("%s capture returned %v, want nil", tc.name, got)
+			}
+			if len(fileBuffers) != 2 {
+				t.Errorf("%s created %d buffers, want 2", tc.name, len(fileBuffers))
+			}
+		})
 	}
 }
 

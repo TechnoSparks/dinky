@@ -137,6 +137,7 @@ func TestDinkyKeyBindingsParseToActions(t *testing.T) {
 		wantAction  string
 	}{
 		{"Ctrl-n", ACTION_NEW},
+		{"Ctrl-t", ACTION_NEW},
 		{"Ctrl-w", ACTION_CLOSE_FILE},
 		{"Ctrl-o", ACTION_OPEN_FILE},
 		{"Ctrl-s", ACTION_SAVE_FILE},

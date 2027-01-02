@@ -14,6 +14,15 @@ import (
 const tabNamePadding = 1
 const tabScrollStep = 20
 
+// Fixed right-hand controls: a "+" button, one empty column, then the two
+// overflow scroll arrows.
+const (
+	plusButtonWidth     = 1
+	overflowGapWidth    = 1
+	overflowArrowsWidth = 2
+	overflowControls    = plusButtonWidth + overflowGapWidth + overflowArrowsWidth
+)
+
 // While dragging a tab against either edge of an overflowing bar, scroll this
 // many columns per tick so the drag can reach off-screen tabs.
 const dragAutoScrollStep = 3
@@ -45,6 +54,7 @@ type TabBar struct {
 	OnActive        func(id string, index int)
 	OnTabCloseClick func(id string, index int)
 	OnReorder       func(id string, newIndex int)
+	OnNewTab        func()
 	// QueueUpdateDraw schedules f to run on the UI goroutine and redraws.
 	// When set, it powers timer-driven auto-scroll during a tab drag and the
 	// slide animation when tabs change position.
@@ -114,10 +124,7 @@ func (tabBar *TabBar) scrollActiveIntoView() {
 		pos += tabBar.tabs[i].width
 	}
 
-	_, _, width, _ := tabBar.GetInnerRect()
-	if tabBar.isOverflow() {
-		width -= 2
-	}
+	width := tabBar.tabsViewportWidth()
 	overhang := pos - tabBar.hscroll + tabBar.tabs[tabBar.active].width - width
 	if overhang > 0 {
 		tabBar.hscroll += overhang
@@ -137,11 +144,21 @@ func (tabBar *TabBar) AddTab(title string, id string) {
 }
 
 func computeTabWidth(tab Tab) int {
-	width := 1 + tabNamePadding + runewidth.StringWidth(tab.Title) + 1 + 1 + 1 + 2
+	width := 1 + tabNamePadding + runewidth.StringWidth(tab.Title) + 1 + 1 + 1 + 1
 	if tab.Alert {
 		width += 2 // "! "
 	}
 	return width
+}
+
+// computeTabCloseOffset returns the column of the ✕ glyph relative to the
+// tab's left edge.
+func computeTabCloseOffset(tab Tab) int {
+	offset := 1 + tabNamePadding + runewidth.StringWidth(tab.Title) + 1
+	if tab.Alert {
+		offset += 2
+	}
+	return offset
 }
 
 func (tabBar *TabBar) RemoveTab(id string) {
@@ -201,8 +218,46 @@ func (tabBar *TabBar) totalBarWidth() int {
 
 func (tabBar *TabBar) isOverflow() bool {
 	_, _, width, _ := tabBar.GetInnerRect()
-	isOverflow := tabBar.totalBarWidth() > width
-	return isOverflow
+	available := width - plusButtonWidth
+	if available < 0 {
+		available = 0
+	}
+	return tabBar.totalBarWidth() > available
+}
+
+// controlsWidth is the number of right-hand columns reserved for fixed
+// controls (the "+" button, plus the gap and overflow arrows when scrolling).
+func (tabBar *TabBar) controlsWidth() int {
+	if tabBar.isOverflow() {
+		return overflowControls
+	}
+	return plusButtonWidth
+}
+
+// tabsViewportWidth is the width available for drawing tabs, excluding the
+// fixed right-hand controls.
+func (tabBar *TabBar) tabsViewportWidth() int {
+	_, _, width, _ := tabBar.GetInnerRect()
+	viewport := width - tabBar.controlsWidth()
+	if viewport < 0 {
+		return 0
+	}
+	return viewport
+}
+
+func (tabBar *TabBar) plusButtonX() int {
+	_, _, width, _ := tabBar.GetInnerRect()
+	if width <= 0 {
+		return -1
+	}
+	if tabBar.isOverflow() && width >= overflowControls {
+		return width - overflowControls
+	}
+	// When all tabs fit, keep "+" right after the last tab.
+	if total := tabBar.totalBarWidth(); total > 0 {
+		return total - tabBar.hscroll
+	}
+	return width - 1
 }
 
 func (tabBar *TabBar) Draw(screen tcell.Screen) {
@@ -218,19 +273,25 @@ func (tabBar *TabBar) Draw(screen tcell.Screen) {
 		screen.SetContent(x0+col, y, ' ', nil, tabBarStyle)
 	}
 
+	viewportWidth := tabBar.tabsViewportWidth()
+
 	// Draw inactive tabs first, then the active tab, so the dragged/active tab
 	// stays on top while tabs cross over one another.
 	for i := range tabBar.tabs {
 		if i == tabBar.active {
 			continue
 		}
-		tabBar.drawTab(screen, i, x0, y, width)
+		tabBar.drawTab(screen, i, x0, y, viewportWidth)
 	}
 	if tabBar.active >= 0 && tabBar.active < len(tabBar.tabs) {
-		tabBar.drawTab(screen, tabBar.active, x0, y, width)
+		tabBar.drawTab(screen, tabBar.active, x0, y, viewportWidth)
 	}
 
-	if tabBar.isOverflow() {
+	if plusX := tabBar.plusButtonX(); plusX >= 0 && plusX < width {
+		screen.SetContent(x0+plusX, y, '+', nil, tabBarStyle)
+	}
+
+	if tabBar.isOverflow() && width >= overflowControls {
 		screen.SetContent(x0+width-2, y, '⯇', nil, tabBarStyle)
 		screen.SetContent(x0+width-1, y, '⯈', nil, tabBarStyle)
 	}
@@ -369,11 +430,10 @@ func (tabBar *TabBar) animateStep() bool {
 }
 
 func (tabBar *TabBar) clampHScroll() {
-	_, _, width, _ := tabBar.GetInnerRect()
 	if tabBar.hscroll < 0 {
 		tabBar.hscroll = 0
 	}
-	overflowWidth := width - tabBar.totalBarWidth()
+	overflowWidth := tabBar.tabsViewportWidth() - tabBar.totalBarWidth()
 	if overflowWidth < 0 && tabBar.hscroll > -overflowWidth {
 		tabBar.hscroll = -overflowWidth
 	}
@@ -402,7 +462,14 @@ func (tabBar *TabBar) MouseHandler() func(action tview.MouseAction, event *tcell
 
 		if y == ry {
 			if action == tview.MouseLeftDown {
-				index, _, closeClick := tabBar.tabIndexAtX(x - rx)
+				relX := x - rx
+				if relX == tabBar.plusButtonX() {
+					if tabBar.OnNewTab != nil {
+						tabBar.OnNewTab()
+					}
+					return true, nil
+				}
+				index, _, closeClick := tabBar.tabIndexAtX(relX)
 				if index != -1 {
 					tabBar.active = index
 					if tabBar.OnActive != nil {
@@ -420,7 +487,6 @@ func (tabBar *TabBar) MouseHandler() func(action tview.MouseAction, event *tcell
 				}
 
 				if tabBar.isOverflow() {
-					relX := x - rx
 					_, _, width, _ := tabBar.GetInnerRect()
 					if relX == width-2 {
 						// Clicked on left overflow indicator
@@ -547,11 +613,11 @@ func (tabBar *TabBar) autoScrollTick() {
 	if !tabBar.dragging || !tabBar.isOverflow() {
 		return
 	}
-	_, _, width, _ := tabBar.GetInnerRect()
+	viewportWidth := tabBar.tabsViewportWidth()
 	before := tabBar.hscroll
 	if tabBar.dragMouseX <= 1 {
 		tabBar.hscroll -= dragAutoScrollStep
-	} else if tabBar.dragMouseX >= width-2 {
+	} else if tabBar.dragMouseX >= viewportWidth {
 		tabBar.hscroll += dragAutoScrollStep
 	}
 	tabBar.clampHScroll()
@@ -596,11 +662,7 @@ func (tabBar *TabBar) moveTab(from, to int) {
 func (tabBar *TabBar) tabIndexAtX(relativeX int) (index int, leftX int, closeClick bool) {
 	posX := relativeX + tabBar.hscroll
 
-	overflowLeftPos := math.MaxInt
-	if tabBar.isOverflow() {
-		_, _, width, _ := tabBar.GetInnerRect()
-		overflowLeftPos = width - 2 + tabBar.hscroll
-	}
+	overflowLeftPos := tabBar.tabsViewportWidth() + tabBar.hscroll
 
 	x := 0
 	for i, tab := range tabBar.tabs {
@@ -613,7 +675,7 @@ func (tabBar *TabBar) tabIndexAtX(relativeX int) (index int, leftX int, closeCli
 		}
 
 		if posX < x+tab.width {
-			closeClick := posX == x+tab.width-4
+			closeClick := posX == x+computeTabCloseOffset(tab)
 			return i, x, closeClick
 		}
 		x += tab.width
