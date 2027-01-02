@@ -1,5 +1,5 @@
-github.com/TechnoSparks/tview v0.42.1-0.20270102040051-7e0b28dfcb9e h1:58oPCXBSc4zATLu/oyeDYOEbp8veZI3lZACWznLBHyY=
-github.com/TechnoSparks/tview v0.42.1-0.20270102040051-7e0b28dfcb9e/go.mod h1:dGzesnrTlohy4KBrmdQ+pPq/icIZXAOnjDncGeyoHVY=
+github.com/TechnoSparks/tview v0.42.2-tcell-v3.1 h1:iCzNuJZU++zB4rawxgVTpQWObB0DgNIPDm9mIP5gBkg=
+github.com/TechnoSparks/tview v0.42.2-tcell-v3.1/go.mod h1:dGzesnrTlohy4KBrmdQ+pPq/icIZXAOnjDncGeyoHVY=
 github.com/atotto/clipboard v0.1.4 h1:EH0zSVneZPSuFR11BlR9YppQTVDbh5+16AmcJi4g1z4=
 github.com/atotto/clipboard v0.1.4/go.mod h1:ZY9tmq7sm5xIbd9bOK4onWV4S6X0u6GY7Vn0Yu86PYI=
 github.com/blang/semver v3.5.1+incompatible h1:cQNTCjp13qL8KC3Nbxr/y2Bqb63oX6wdnnjpJbkM4JQ=

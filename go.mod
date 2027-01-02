@@ -29,4 +29,4 @@ require (
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 )
 
-replace github.com/rivo/tview => github.com/TechnoSparks/tview v0.42.1-0.20270102040051-7e0b28dfcb9e
+replace github.com/rivo/tview => github.com/TechnoSparks/tview v0.42.2-tcell-v3.1
