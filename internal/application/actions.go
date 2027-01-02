@@ -920,6 +920,27 @@ func handleFindAndReplace() tview.Primitive {
 	return currentFileBuffer.findbar
 }
 
+func applySettingsToOpenBuffers(newSettings settingstype.Settings) {
+	for _, fileBuffer := range fileBuffers {
+		fileBuffer.buffer.Settings["matchbrace"] = newSettings.ShowMatchBracket
+		fileBuffer.buffer.Settings["ruler"] = newSettings.ShowLineNumbers
+		fileBuffer.buffer.Settings["showwhitespace"] = newSettings.ShowWhitespace
+		fileBuffer.buffer.Settings["softwrap"] = newSettings.SoftWrap
+		if newSettings.SoftWrap {
+			fileBuffer.editor.ActionController().GetView().StartCol = 0
+		}
+		fileBuffer.buffer.Settings["tabsize"] = float64(newSettings.TabSize)
+		fileBuffer.buffer.Settings["tabstospaces"] = newSettings.TabCharacter == "space"
+		fileBuffer.buffer.Settings["hltrailingws"] = newSettings.ShowTrailingWhitespace
+		fileBuffer.buffer.Settings["colorcolumn"] = newSettings.VerticalRuler
+		fileBuffer.buffer.Settings["eofnewline"] = newSettings.EnsureFinalNewline
+		fileBuffer.maxLineWidthValid = false
+	}
+	if currentFileBuffer != nil {
+		syncMenuFromBuffer(currentFileBuffer.buffer)
+	}
+}
+
 var settingsDialog *settingsdialog.SettingsDialog
 
 func handleSettings() tview.Primitive {
@@ -934,6 +955,7 @@ func handleSettings() tview.Primitive {
 		settingsDialog.SetOkFunc(func(newSettings settingstype.Settings) {
 			settings = newSettings
 			SaveSettings(settings)
+			applySettingsToOpenBuffers(settings)
 			if warning := loadEditorColorScheme(settings.ColorScheme); warning != "" {
 				statusBar.ShowWarning(warning)
 			}

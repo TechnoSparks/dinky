@@ -305,6 +305,49 @@ func TestSettingsOKAppliesCopyOnSelect(t *testing.T) {
 	}
 }
 
+func TestSettingsOKAppliesEditorSettingsToOpenBuffers(t *testing.T) {
+	h := newTestHarness(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	fb := h.open("hello", "note.txt")
+	fb.editor.ActionController().GetView().StartCol = 5
+
+	if fb.buffer.Settings["softwrap"].(bool) {
+		t.Fatal("softwrap should start disabled")
+	}
+
+	handleSettings()
+	settingsDialog.SoftWrapCheckbox.SetChecked(true)
+	settingsDialog.ShowLineNumbersCheckbox.SetChecked(false)
+	settingsDialog.ShowWhitespaceCheckbox.SetChecked(true)
+	settingsDialog.ShowMatchBracketCheckbox.SetChecked(false)
+	settingsDialog.ShowTrailingWhitespaceCheckbox.SetChecked(true)
+	settingsDialog.EnsureFinalNewlineCheckbox.SetChecked(false)
+	settingsDialog.OkButton.InputHandler()(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone), func(p tview.Primitive) {})
+
+	if got := fb.buffer.Settings["softwrap"].(bool); !got {
+		t.Error("softwrap was not applied to open buffer")
+	}
+	if got := fb.buffer.Settings["ruler"].(bool); got {
+		t.Error("ShowLineNumbers was not applied to open buffer")
+	}
+	if got := fb.buffer.Settings["showwhitespace"].(bool); !got {
+		t.Error("ShowWhitespace was not applied to open buffer")
+	}
+	if got := fb.buffer.Settings["matchbrace"].(bool); got {
+		t.Error("ShowMatchBracket was not applied to open buffer")
+	}
+	if got := fb.buffer.Settings["hltrailingws"].(bool); !got {
+		t.Error("ShowTrailingWhitespace was not applied to open buffer")
+	}
+	if got := fb.buffer.Settings["eofnewline"].(bool); got {
+		t.Error("EnsureFinalNewline was not applied to open buffer")
+	}
+	if got := fb.editor.ActionController().GetView().StartCol; got != 0 {
+		t.Errorf("StartCol after enabling softwrap = %d, want 0", got)
+	}
+}
+
 func TestLoadEditorColorSchemeAppliesUserColorscheme(t *testing.T) {
 	h := newTestHarness(t)
 	dir := t.TempDir()
