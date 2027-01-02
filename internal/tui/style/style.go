@@ -146,6 +146,7 @@ func StyleFileDialog(fileDialog *filedialog.FileDialog) {
 	StyleButton(fileDialog.ActionButton)
 	StyleButton(fileDialog.CancelButton)
 	StyleButton(fileDialog.ParentButton)
+	StyleButton(fileDialog.WorkDirButton)
 	StyleCheckbox(fileDialog.ShowHiddenCheckbox)
 }
 

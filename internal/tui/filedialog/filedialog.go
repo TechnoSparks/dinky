@@ -29,6 +29,7 @@ type FileDialog struct {
 	ActionButton       *tview.Button
 	CancelButton       *tview.Button
 	ParentButton       *tview.Button
+	WorkDirButton      *tview.Button
 	ShowHiddenCheckbox *tview.Checkbox
 
 	dirRequestsChan  chan string
@@ -65,6 +66,9 @@ func NewFileDialog(app *tview.Application) *FileDialog {
 	directoryFlex.AddItem(nil, 1, 0, false)
 	parentButton := tview.NewButton("\u2ba4[::u].[::U].")
 	directoryFlex.AddItem(parentButton, 5, 0, false)
+	directoryFlex.AddItem(nil, 1, 0, false)
+	workDirButton := tview.NewButton("[::u]W[::U]ork Dir")
+	directoryFlex.AddItem(workDirButton, 10, 0, false)
 
 	vertContentsFlex.AddItem(directoryFlex, 1, 0, false)
 	vertContentsFlex.AddItem(nil, 1, 0, false)
@@ -127,6 +131,7 @@ func NewFileDialog(app *tview.Application) *FileDialog {
 		ActionButton:       actionButton,
 		CancelButton:       cancelButton,
 		ParentButton:       parentButton,
+		WorkDirButton:      workDirButton,
 		ShowHiddenCheckbox: showHiddenCheckbox,
 		mode:               OPEN_FILE_MODE,
 	}
@@ -148,6 +153,7 @@ func NewFileDialog(app *tview.Application) *FileDialog {
 	filenameField.SetInputCapture(fileDialog.handleShortcuts)
 
 	parentButton.SetSelectedFunc(fileDialog.handleParentButtonClick)
+	workDirButton.SetSelectedFunc(fileDialog.handleWorkDirButtonClick)
 
 	showHiddenCheckbox.SetChangedFunc(func(checked bool) {
 		fileList.SetShowHidden(checked)
@@ -169,6 +175,16 @@ func (fileDialog *FileDialog) handleParentButtonClick() {
 	fileDialog.DirectoryField.SetText(newPath)
 }
 
+func (fileDialog *FileDialog) handleWorkDirButtonClick() {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return
+	}
+	fileDialog.FileList.SetPath(cwd)
+	fileDialog.DirectoryField.SetText(cwd)
+	fileDialog.syncActionButton()
+}
+
 func (fileDialog *FileDialog) handleShortcuts(event *tcell.EventKey) *tcell.EventKey {
 	isAlt := event.Modifiers()&tcell.ModAlt != 0
 	if isAlt {
@@ -185,6 +201,9 @@ func (fileDialog *FileDialog) handleShortcuts(event *tcell.EventKey) *tcell.Even
 			return nil
 		case '.':
 			fileDialog.handleParentButtonClick()
+			return nil
+		case 'w', 'W':
+			fileDialog.handleWorkDirButtonClick()
 			return nil
 		case 'c', 'C':
 			fileDialog.doCancel()

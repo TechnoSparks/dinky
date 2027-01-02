@@ -203,7 +203,14 @@ func hideListDialog() {
 }
 
 func handleOpenFile() tview.Primitive {
-	return showFileDialog("Open File", filedialog.OPEN_FILE_MODE, "", func(accepted bool, filePath string) {
+	defaultPath := ""
+	if fileBuffer := getFileBufferByID(fileBufferID); fileBuffer != nil && fileBuffer.filename != "" {
+		dir := filepath.Dir(fileBuffer.filename)
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			defaultPath = dir
+		}
+	}
+	return showFileDialog("Open File", filedialog.OPEN_FILE_MODE, defaultPath, func(accepted bool, filePath string) {
 		hideFileDialog()
 		if !accepted {
 			return
